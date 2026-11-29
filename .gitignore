@@ -1,0 +1,16 @@
+# CMake / Qt build output
+build/
+build-*/
+*.user
+CMakeLists.txt.user
+.cmake/
+
+# Packaging output
+dist/
+*.tar.gz
+
+# Editors / misc
+.idea/
+.vscode/
+*.iml
+.DS_Store

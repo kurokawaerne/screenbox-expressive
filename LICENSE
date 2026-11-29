@@ -1,0 +1,22 @@
+Screenbox Expressive — a rebuild of Screenbox for Linux, powered by libmpv.
+
+Copyright (C) 2026 kurokawaerne and contributors.
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+The full text of the GNU General Public License v3.0 is available at
+<https://www.gnu.org/licenses/gpl-3.0.txt>.
+
+Note: this project is a clean-room rebuild of Screenbox
+(https://github.com/huynhsontung/Screenbox), which is itself licensed
+under GPL-3.0. Staying GPL-3.0 keeps concepts, strings and design
+references from upstream unambiguously reusable. libmpv/mpv is
+GPLv2+/LGPLv2+ depending on build; the app links against the system
+libmpv provided by the distribution (on Arch, the `mpv` package).
