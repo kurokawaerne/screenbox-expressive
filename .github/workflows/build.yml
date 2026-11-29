@@ -22,7 +22,7 @@ jobs:
             pacman -Syu --noconfirm
             pacman -S --noconfirm --needed \
               cmake ninja gcc pkgconf qt6-base qt6-declarative mpv zstd \
-              xorg-server-xvfb mesa ttf-dejavu
+              xorg-server-xvfb mesa ttf-dejavu strace file
 
             cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
             cmake --build build --parallel
@@ -58,15 +58,19 @@ jobs:
             kill $XVFB_PID || true
             cat smoke.log
             if [ $SMOKE_CODE -ne 124 ]; then
-              echo "=== diagnostic rerun (offscreen, full tracing, no pipe) ==="
+              echo "=== diagnostic rerun (strace, offscreen) ==="
               set +e
+              file build/screenbox-expressive
+              ls -la build/screenbox-expressive
               ldd build/screenbox-expressive | grep -i "not found" || echo "ldd: all libraries resolve"
-              QT_QPA_PLATFORM=offscreen QT_DEBUG_PLUGINS=1 QML_IMPORT_TRACE=1 \
-                LIBGL_ALWAYS_SOFTWARE=1 \
-                timeout 5 build/screenbox-expressive > diag.log 2>&1
+              QT_QPA_PLATFORM=offscreen LIBGL_ALWAYS_SOFTWARE=1 \
+                strace -f -e trace=execve,openat,write,exit_group,exit \
+                -o strace.log timeout 5 build/screenbox-expressive > diag.log 2>&1
               echo "diagnostic exit code: $?"
-              wc -l diag.log
+              echo "--- diag.log ---"
               cat diag.log
+              echo "--- strace.log (last 80 lines) ---"
+              tail -80 strace.log
               set -e
             fi
             if grep -q "failed to load component" smoke.log; then
