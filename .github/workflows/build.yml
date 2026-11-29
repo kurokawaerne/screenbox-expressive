@@ -42,7 +42,47 @@ jobs:
           tar -czf $PKG.tar.gz -C dist $PKG
           ls -la $PKG.tar.gz
 
+      # Arch Linux package: same binary in a pacman-installable .pkg.tar.zst.
+      # The desktop entry already uses Exec=screenbox-expressive / Icon=screenbox-expressive,
+      # so it drops straight into /usr/share.
+      - name: Package Arch Linux .pkg.tar.zst
+        run: |
+          sudo apt-get install -y --no-install-recommends zstd
+          VERSION=0.1.0
+          PKGREL=1
+          ROOT=$PWD/archpkg
+          mkdir -p $ROOT/usr/lib/screenbox-expressive $ROOT/usr/bin \
+                   $ROOT/usr/share/applications \
+                   $ROOT/usr/share/icons/hicolor/512x512/apps \
+                   $ROOT/usr/share/licenses/screenbox-expressive
+          cp build/screenbox-expressive $ROOT/usr/lib/screenbox-expressive/
+          printf '#!/bin/sh\nexec /usr/lib/screenbox-expressive/screenbox-expressive "$@"\n' \
+            > $ROOT/usr/bin/screenbox-expressive
+          chmod +x $ROOT/usr/bin/screenbox-expressive \
+                   $ROOT/usr/lib/screenbox-expressive/screenbox-expressive
+          cp packaging/screenbox-expressive.desktop $ROOT/usr/share/applications/
+          cp packaging/icon.png $ROOT/usr/share/icons/hicolor/512x512/apps/screenbox-expressive.png
+          cp LICENSE $ROOT/usr/share/licenses/screenbox-expressive/
+          SIZE=$(du -sb --exclude=.PKGINFO $ROOT | cut -f1)
+          cat > $ROOT/.PKGINFO <<EOF
+          pkgname = screenbox-expressive
+          pkgbase = screenbox-expressive
+          pkgver = $VERSION-$PKGREL
+          pkgdesc = Screenbox rebuilt for Linux - libmpv player with a Material Design 3 Expressive Qt/QML interface
+          url = https://github.com/kurokawaerne/screenbox-expressive
+          arch = x86_64
+          license = GPL3
+          depend = qt6-base
+          depend = qt6-declarative
+          depend = mpv
+          size = $SIZE
+          EOF
+          tar --zstd -cf screenbox-expressive-$VERSION-$PKGREL-x86_64.pkg.tar.zst -C $ROOT .PKGINFO usr
+          ls -la *.pkg.tar.zst
+
       - uses: actions/upload-artifact@v4
         with:
           name: screenbox-expressive-linux-x86_64
-          path: screenbox-expressive-*.tar.gz
+          path: |
+            screenbox-expressive-*.tar.gz
+            screenbox-expressive-*.pkg.tar.zst
