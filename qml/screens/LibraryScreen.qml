@@ -1,8 +1,14 @@
 import QtQuick
 import QtQuick.Controls as C
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import Screenbox
 
+// Library — media organized the Screenbox way: grouped by the folder it
+// lives in (filter chips), sortable, with real video thumbnails
+// (extracted by mpv into the cache; icon fallback until they land).
+// v0.1.0 showed one flat, icon-only grid — Ernest: "not neatly
+// organized", "no thumbnails".
 Item {
     id: screen
 
@@ -12,26 +18,30 @@ Item {
     Column {
         anchors.fill: parent
         anchors.margins: 20
-        spacing: 14
+        spacing: 12
 
-        Row {
+        RowLayout {
             width: parent.width
             spacing: 10
 
             Text {
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.alignment: Qt.AlignVCenter
                 text: "Library"
                 font.pixelSize: 24
                 font.weight: Font.Medium
                 color: Theme.onSurface
             }
             Text {
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.alignment: Qt.AlignVCenter
                 text: appController.libraryItems.length + " items"
                 font.pixelSize: 13
                 color: Theme.onSurfaceVariant
             }
-            Item { width: Math.max(0, parent.width - 420); height: 1 }
+            Item { Layout.fillWidth: true; height: 1 }
+            MdIconButton {
+                name: "sort"
+                onClicked: sortMenu.openBelow(this)
+            }
             MdIconButton {
                 name: "refresh"
                 onClicked: appController.refreshLibrary()
@@ -44,7 +54,36 @@ Item {
             }
         }
 
-        // Scanned folders as removable chips
+        // Folder filter chips: All + one per folder that holds media.
+        Flickable {
+            width: parent.width
+            height: 36
+            contentWidth: filterRow.implicitWidth
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Row {
+                id: filterRow
+                spacing: 8
+
+                MdChip {
+                    text: "All"
+                    selected: appController.libraryGroup === ""
+                    onClicked: appController.libraryGroup = ""
+                }
+                Repeater {
+                    model: appController.libraryGroups
+                    delegate: MdChip {
+                        required property var modelData
+                        text: modelData.name + " · " + modelData.count
+                        selected: appController.libraryGroup === modelData.folder
+                        onClicked: appController.libraryGroup = modelData.folder
+                    }
+                }
+            }
+        }
+
+        // Scanned source folders, removable.
         Flow {
             width: parent.width
             spacing: 8
@@ -99,18 +138,18 @@ Item {
 
         GridView {
             width: parent.width
-            height: parent.height - 130
+            height: parent.height - 176
             clip: true
-            cellWidth: 196
-            cellHeight: 122
+            cellWidth: 208
+            cellHeight: 200
             model: appController.libraryItems
 
             delegate: MdCard {
                 id: card
                 required property var modelData
                 required property int index
-                width: 184
-                height: 110
+                width: 196
+                height: 188
                 clickable: true
                 onClicked: appController.playLibraryItem(index)
 
@@ -118,16 +157,33 @@ Item {
                     anchors.fill: parent
                     spacing: 8
 
-                    Row {
+                    Item {
                         width: parent.width
-                        spacing: 6
-                        Icon {
-                            name: modelData.isAudio ? "music_note" : "movie"
-                            size: 28
-                            iconColor: Theme.primary
+                        height: 108
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.radiusSmall
+                            color: Theme.surfaceContainerHigh
+                            visible: modelData.thumb === ""
+                            Icon {
+                                anchors.centerIn: parent
+                                name: modelData.isAudio ? "music_note" : "movie"
+                                size: 36
+                                iconColor: Theme.onSurfaceVariant
+                            }
                         }
-                        Item { width: parent.width - 76; height: 1 }
+                        Image {
+                            anchors.fill: parent
+                            source: modelData.thumb !== "" ? "file://" + modelData.thumb : ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            visible: modelData.thumb !== ""
+                        }
                         MdIconButton {
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 2
                             name: "more_vert"
                             iconSize: 18
                             width: 32
@@ -149,13 +205,27 @@ Item {
                         wrapMode: Text.Wrap
                     }
                     Text {
-                        text: modelData.isAudio ? "Audio" : "Video"
+                        width: parent.width
+                        text: modelData.folderName + (modelData.isAudio ? " · Audio" : " · Video")
                         font.pixelSize: 11
                         color: Theme.onSurfaceVariant
+                        elide: Text.ElideRight
                     }
                 }
             }
         }
+    }
+
+    MdMenu {
+        id: sortMenu
+        onAboutToShow: {
+            model = [
+                { text: "Name", checked: appController.librarySort === "name" },
+                { text: "Folder", checked: appController.librarySort === "folder" },
+                { text: "Newest first", checked: appController.librarySort === "newest" }
+            ]
+        }
+        onItemClicked: (index) => appController.librarySort = ["name", "folder", "newest"][index]
     }
 
     MdMenu {
