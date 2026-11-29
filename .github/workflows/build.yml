@@ -36,8 +36,8 @@ jobs:
             # actually scans (qrc:/qt/qml) — with the default prefix the
             # module sat at :/Screenbox/ and installed binaries could not
             # find it (v0.1.0-6 false pass).
-            if grep -q "qml/" build/Screenbox/qmldir; then
-              echo "QMLDIR FAIL: an entry still carries the qml/ prefix"
+            if grep -q " 1.0 qml/" build/Screenbox/qmldir; then
+              echo "QMLDIR FAIL: a type entry still carries the qml/ prefix"
               exit 1
             fi
             grep -q "^Main 1.0 Main.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: Main entry wrong"; exit 1; }
