@@ -22,7 +22,7 @@ jobs:
             pacman -Syu --noconfirm
             pacman -S --noconfirm --needed \
               cmake ninja gcc pkgconf qt6-base qt6-declarative mpv zstd \
-              xorg-server-xvfb mesa ttf-dejavu ffmpeg python
+              xorg-server-xvfb mesa ttf-dejavu ffmpeg python xorg-xwininfo
 
             cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
             cmake --build build --parallel
@@ -139,37 +139,54 @@ jobs:
             # launch-only smoke test, so verify actual pixels. Generate a
             # test video (top half red, bottom half blue), play it
             # fullscreen in the staged app, capture the Xvfb screen and
-            # check which color sits where.
+            # check which color sits where. Instrumented: process-alive
+            # check, window tree, two captures, full-frame averages — a
+            # pure-black capture must say WHY, not just fail.
             echo "=== orientation test ==="
             ffmpeg -hide_banner -loglevel error \
               -f lavfi -i color=c=red:s=320x180:d=120 \
               -f lavfi -i color=c=blue:s=320x180:d=120 \
               -filter_complex "[0][1]vstack=inputs=2" -y /tmp/orient.mp4
+            ls -la /tmp/orient.mp4
             Xvfb :99 -screen 0 1280x800x24 &
             XVFB_PID=$!
             sleep 3
-            (cd /tmp && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 SCREENBOX_DIAG=1 \
-              timeout 30 $ROOT/usr/lib/screenbox-expressive/screenbox-expressive \
+            (cd /tmp && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl SCREENBOX_DIAG=1 \
+              timeout 40 $ROOT/usr/lib/screenbox-expressive/screenbox-expressive \
               --fullscreen /tmp/orient.mp4 > /src/orient.log 2>&1 &)
-            sleep 14
+            sleep 9
             ffmpeg -hide_banner -loglevel error -f x11grab -video_size 1280x800 \
-              -i :99 -frames:v 1 -y /tmp/shot.png
+              -i :99 -frames:v 1 -y /tmp/shot1.png
+            sleep 9
+            ffmpeg -hide_banner -loglevel error -f x11grab -video_size 1280x800 \
+              -i :99 -frames:v 1 -y /tmp/shot2.png
+            echo "--- process check ---"
+            pgrep -af "orient.mp4" || echo "APP NOT RUNNING at capture time"
+            echo "--- window tree ---"
+            DISPLAY=:99 xwininfo -root -tree | tail -25 || true
             pkill -f "fullscreen /tmp/orient" || true
             kill $XVFB_PID || true
+            echo "--- app log ---"
             cat orient.log
-            ffmpeg -hide_banner -loglevel error -i /tmp/shot.png \
-              -vf "crop=16:16:632:232" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/top.raw
-            ffmpeg -hide_banner -loglevel error -i /tmp/shot.png \
-              -vf "crop=16:16:632:552" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/bottom.raw
+            for SHOT in shot1 shot2; do
+              ffmpeg -hide_banner -loglevel error -i /tmp/$SHOT.png \
+                -vf "crop=16:16:632:232" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/$SHOT-top.raw
+              ffmpeg -hide_banner -loglevel error -i /tmp/$SHOT.png \
+                -vf "crop=16:16:632:552" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/$SHOT-bottom.raw
+              ffmpeg -hide_banner -loglevel error -i /tmp/$SHOT.png \
+                -vf "scale=1:1" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/$SHOT-full.raw
+            done
             python3 - <<PYEOF
           def avg(p):
               d = open(p, "rb").read()
               n = len(d) // 3
-              return tuple(sum(d[i::3][:n]) / n for i in range(3))
-          top = avg("/tmp/top.raw")
-          bottom = avg("/tmp/bottom.raw")
-          print("top sample (R,G,B):", top)
-          print("bottom sample (R,G,B):", bottom)
+              return tuple(round(sum(d[i::3][:n]) / n, 1) for i in range(3))
+          for shot in ("shot1", "shot2"):
+              print(shot, "full-frame avg:", avg("/tmp/" + shot + "-full.raw"),
+                    "top:", avg("/tmp/" + shot + "-top.raw"),
+                    "bottom:", avg("/tmp/" + shot + "-bottom.raw"))
+          top = avg("/tmp/shot2-top.raw")
+          bottom = avg("/tmp/shot2-bottom.raw")
           if not (top[0] > 120 and top[0] > top[2] + 40):
               print("ORIENTATION FAIL: top of frame is not red")
               raise SystemExit(1)
