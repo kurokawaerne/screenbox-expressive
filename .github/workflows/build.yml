@@ -30,6 +30,15 @@ jobs:
             # Diagnostics: show how the QML module was actually laid out.
             echo "=== generated qmldir ==="
             find build -name qmldir -print -exec cat {} \; || true
+            # Regression guard: no qmldir entry may keep the source-tree
+            # qml/ prefix, and type->file pairs must not be shifted.
+            if grep -q "qml/" build/Screenbox/qmldir; then
+              echo "QMLDIR FAIL: an entry still carries the qml/ prefix"
+              exit 1
+            fi
+            grep -q "^Main 1.0 Main.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: Main entry wrong"; exit 1; }
+            grep -q "^singleton Theme 1.0 md3e/Theme.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: Theme entry wrong"; exit 1; }
+            grep -q "^PlayerScreen 1.0 screens/PlayerScreen.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: PlayerScreen entry wrong"; exit 1; }
 
             # SMOKE TEST (standing rule: verify it launches before sending).
             # Run the app on a virtual display with software GL; a healthy
@@ -48,6 +57,13 @@ jobs:
             set -e
             kill $XVFB_PID || true
             cat smoke.log
+            if [ $SMOKE_CODE -ne 124 ]; then
+              echo "=== diagnostic rerun (offscreen, plugin debug) ==="
+              set +e
+              QT_QPA_PLATFORM=offscreen QT_DEBUG_PLUGINS=1 LIBGL_ALWAYS_SOFTWARE=1 \
+                timeout 5 build/screenbox-expressive 2>&1 | head -60
+              set -e
+            fi
             if grep -q "failed to load component" smoke.log; then
               echo "SMOKE FAIL: QML component failed to load"
               exit 1
