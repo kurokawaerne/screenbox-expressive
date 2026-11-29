@@ -1,0 +1,48 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6 + libmpv
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++ cmake ninja-build pkg-config \
+            qt6-base-dev qt6-declarative-dev \
+            libmpv-dev libgl1-mesa-dev
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      # Deliverable: binary + launcher + desktop entry in a tar.gz.
+      # No bundled Qt, no bundled mpv — the target system provides both.
+      - name: Package tar.gz
+        run: |
+          VERSION=0.1.0
+          PKG=screenbox-expressive-$VERSION
+          mkdir -p dist/$PKG/bin
+          cp build/screenbox-expressive dist/$PKG/bin/
+          cp packaging/screenbox-expressive dist/$PKG/
+          cp packaging/install.sh dist/$PKG/
+          cp packaging/screenbox-expressive.desktop dist/$PKG/
+          cp packaging/icon.png dist/$PKG/
+          cp README.md LICENSE dist/$PKG/
+          chmod +x dist/$PKG/screenbox-expressive dist/$PKG/install.sh dist/$PKG/bin/screenbox-expressive
+          tar -czf $PKG.tar.gz -C dist $PKG
+          ls -la $PKG.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenbox-expressive-linux-x86_64
+          path: screenbox-expressive-*.tar.gz
