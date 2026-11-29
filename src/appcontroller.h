@@ -1,12 +1,14 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 #include <QSettings>
 #include <QStringList>
 #include <QUrl>
 #include <QVariantList>
 
 class MpvPlayer;
+class QTimer;
 
 /**
  * Everything that is not playback itself: persisted settings (QSettings),
@@ -19,11 +21,20 @@ class AppController : public QObject
     Q_OBJECT
     Q_PROPERTY(QString mpvConfigDir READ mpvConfigDir CONSTANT)
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
+    Q_PROPERTY(QString scheme READ scheme WRITE setScheme NOTIFY schemeChanged)
+    Q_PROPERTY(QString accent READ accent WRITE setAccent NOTIFY accentChanged)
     Q_PROPERTY(bool resumeEnabled READ resumeEnabled WRITE setResumeEnabled
                    NOTIFY resumeEnabledChanged)
     Q_PROPERTY(QString hwdec READ hwdec WRITE setHwdec NOTIFY hwdecChanged)
     Q_PROPERTY(QVariantList libraryItems READ libraryItems NOTIFY libraryItemsChanged)
     Q_PROPERTY(QStringList libraryFolders READ libraryFolders NOTIFY libraryFoldersChanged)
+    Q_PROPERTY(QVariantList libraryGroups READ libraryGroups NOTIFY libraryGroupsChanged)
+    Q_PROPERTY(QString libraryGroup READ libraryGroup WRITE setLibraryGroup
+                   NOTIFY libraryGroupChanged)
+    Q_PROPERTY(QString librarySort READ librarySort WRITE setLibrarySort
+                   NOTIFY librarySortChanged)
+    Q_PROPERTY(QVariantList recentlyAdded READ recentlyAdded NOTIFY libraryItemsChanged)
+    Q_PROPERTY(QVariantList recentItems READ recentItems NOTIFY recentItemsChanged)
     Q_PROPERTY(QVariantList playlists READ playlists NOTIFY playlistsChanged)
     Q_PROPERTY(QString currentPath READ currentPath NOTIFY currentPathChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
@@ -44,6 +55,12 @@ public:
 
     QString theme() const;
     void setTheme(const QString &theme);
+    /** Appearance scheme: "dark", "light" or "mono" (monochrome dark). */
+    QString scheme() const;
+    void setScheme(const QString &scheme);
+    /** Accent seed for dark/light schemes: purple, blue, green, amber. */
+    QString accent() const;
+    void setAccent(const QString &accent);
     bool resumeEnabled() const;
     void setResumeEnabled(bool enabled);
     QString hwdec() const;
@@ -51,6 +68,13 @@ public:
 
     QVariantList libraryItems() const { return m_libraryItems; }
     QStringList libraryFolders() const;
+    QVariantList libraryGroups() const { return m_libraryGroups; }
+    QString libraryGroup() const { return m_libraryGroup; }
+    void setLibraryGroup(const QString &folder);
+    QString librarySort() const { return m_librarySort; }
+    void setLibrarySort(const QString &mode);
+    QVariantList recentlyAdded() const { return m_recentlyAdded; }
+    QVariantList recentItems() const;
     QVariantList playlists() const { return m_playlists; }
     QString currentPath() const { return m_currentPath; }
     QString statusMessage() const { return m_statusMessage; }
@@ -59,6 +83,8 @@ public:
     Q_INVOKABLE void addFolder(const QUrl &folderUrl);
     Q_INVOKABLE void removeFolder(const QString &path);
     Q_INVOKABLE void playLibraryItem(int index);
+    Q_INVOKABLE void playPath(const QString &path);
+    Q_INVOKABLE void removeFromHistory(const QString &path);
 
     Q_INVOKABLE void refreshPlaylists();
     Q_INVOKABLE void createPlaylist(const QString &name);
@@ -74,10 +100,16 @@ public:
 
 signals:
     void themeChanged();
+    void schemeChanged();
+    void accentChanged();
     void resumeEnabledChanged();
     void hwdecChanged();
     void libraryItemsChanged();
     void libraryFoldersChanged();
+    void libraryGroupsChanged();
+    void libraryGroupChanged();
+    void librarySortChanged();
+    void recentItemsChanged();
     void playlistsChanged();
     void currentPathChanged();
     void statusMessageChanged();
@@ -90,13 +122,35 @@ private:
     void writePlaylistFile(const QString &name, const QStringList &entries);
     QString playlistsDir() const;
 
+    // Library views (filter/sort over m_allItems) + thumbnails.
+    void applyLibraryView();
+    void refreshDerivedViews();
+    QString thumbCacheFile(const QString &path) const;
+    void queueThumbnail(const QString &path);
+    void startNextThumbnails();
+
+    // Play history (JSON in QSettings) feeding the Home page.
+    void loadHistory();
+    void saveHistory();
+    void touchHistory(const QString &path, double pos, double dur, bool finished);
+
     MpvPlayer *m_player = nullptr;
     QString m_configDir;
     QSettings m_settings;
     QSettings m_resumeStore;
+    QVariantList m_allItems;
     QVariantList m_libraryItems;
+    QVariantList m_libraryGroups;
+    QVariantList m_recentlyAdded;
+    QString m_libraryGroup;
+    QString m_librarySort = QStringLiteral("name");
+    QVariantList m_history;
     QVariantList m_playlists;
     QString m_currentPath;
     QString m_statusMessage;
     qint64 m_lastResumeSaveMs = 0;
+
+    QStringList m_thumbPending;
+    QSet<QString> m_thumbActive;
+    QTimer *m_thumbEmitTimer = nullptr;
 };
