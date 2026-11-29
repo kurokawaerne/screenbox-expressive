@@ -5,6 +5,7 @@
 #include <QQuickStyle>
 #include <QUrl>
 
+#include <clocale>
 #include <cstdio>
 #include <exception>
 
@@ -14,6 +15,12 @@
 
 int main(int argc, char *argv[])
 {
+    // libmpv refuses to create a handle under a non-C numeric locale
+    // (mpv_create() returns NULL: "Non-C locale detected"). The libmpv
+    // client contract requires the embedding app to pin LC_NUMERIC to C
+    // before mpv_create(); do it before anything else touches mpv or Qt.
+    std::setlocale(LC_NUMERIC, "C");
+
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("kurokawaerne"));
     QGuiApplication::setOrganizationDomain(QStringLiteral("kurokawa.dev"));
