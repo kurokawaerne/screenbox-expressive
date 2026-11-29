@@ -64,6 +64,15 @@ set_source_files_properties(qml/md3e/MdChip.qml PROPERTIES QT_RESOURCE_ALIAS "md
 qt_add_qml_module(screenbox-expressive
     URI Screenbox
     VERSION 1.0
+    # RESOURCE_PREFIX must be /qt/qml (the canonical layout): the QML
+    # engine scans qrc:/qt/qml for resource modules. With the default
+    # prefix the module landed at :/Screenbox/, which the engine does NOT
+    # scan — an installed binary reported 'Module "Screenbox" contains no
+    # type named "Main"' while the CI smoke test still passed, because in
+    # the build tree the engine found the loose module directory next to
+    # the binary instead (v0.1.0-6 on Ernest's MSI, diagnosed from his
+    # QML_IMPORT_TRACE: addImportPath qrc:/qt/qml, qmldir not found).
+    RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/Main.qml
         qml/screens/PlayerScreen.qml
