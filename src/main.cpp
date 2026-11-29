@@ -61,7 +61,14 @@ int main(int argc, char *argv[])
                                              player);
     engine.rootContext()->setContextProperty(QStringLiteral("appController"),
                                              &controller);
-    engine.load(QUrl(QStringLiteral("qrc:/qt/qml/Screenbox/Main.qml")));
+    // Load through the module registry, NOT a hardcoded qrc path:
+    // qt_add_qml_module keeps the files' source-tree layout in the
+    // resource (qml/Main.qml -> :/qt/qml/Screenbox/qml/Main.qml), so the
+    // guessed URL ":/qt/qml/Screenbox/Main.qml" does not exist and the
+    // engine failed with "No such file or directory" (v0.1.0-4 on
+    // Ernest's machine). loadFromModule resolves Main via the module's
+    // generated qmldir, whatever the resource layout is.
+    engine.loadFromModule(QStringLiteral("Screenbox"), QStringLiteral("Main"));
     if (engine.rootObjects().isEmpty())
         return 1;
 
