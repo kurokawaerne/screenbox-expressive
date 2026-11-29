@@ -22,7 +22,7 @@ jobs:
             pacman -Syu --noconfirm
             pacman -S --noconfirm --needed \
               cmake ninja gcc pkgconf qt6-base qt6-declarative mpv zstd \
-              xorg-server-xvfb mesa ttf-dejavu
+              xorg-server-xvfb mesa ttf-dejavu ffmpeg python
 
             cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
             cmake --build build --parallel
@@ -43,6 +43,7 @@ jobs:
             grep -q "^Main 1.0 Main.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: Main entry wrong"; exit 1; }
             grep -q "^singleton Theme 1.0 md3e/Theme.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: Theme entry wrong"; exit 1; }
             grep -q "^PlayerScreen 1.0 screens/PlayerScreen.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: PlayerScreen entry wrong"; exit 1; }
+            grep -q "^HomeScreen 1.0 screens/HomeScreen.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: HomeScreen entry wrong"; exit 1; }
             grep -q "^prefer :/qt/qml/Screenbox/" build/Screenbox/qmldir || { echo "QMLDIR FAIL: module not under qrc:/qt/qml prefix"; exit 1; }
 
             # Stage the packaged layout FIRST. The smoke test below runs
@@ -51,8 +52,8 @@ jobs:
             # directory — never the build tree, whose loose module files
             # once masked a broken embedded module and produced a false
             # pass (v0.1.0-6).
-            VERSION=0.1.0
-            PKGREL=7
+            VERSION=0.2.0
+            PKGREL=1
             PKG=screenbox-expressive-$VERSION
             mkdir -p dist/$PKG/bin
             cp build/screenbox-expressive dist/$PKG/bin/
@@ -133,6 +134,50 @@ jobs:
               exit 1
             fi
             echo "SMOKE OK: staged app launched and stayed in its event loop"
+
+            # ORIENTATION TEST: the v0.1.0 upside-down video passed a
+            # launch-only smoke test, so verify actual pixels. Generate a
+            # test video (top half red, bottom half blue), play it
+            # fullscreen in the staged app, capture the Xvfb screen and
+            # check which color sits where.
+            echo "=== orientation test ==="
+            ffmpeg -hide_banner -loglevel error \
+              -f lavfi -i color=c=red:s=320x180:d=120 \
+              -f lavfi -i color=c=blue:s=320x180:d=120 \
+              -filter_complex "[0][1]vstack=inputs=2" -y /tmp/orient.mp4
+            Xvfb :99 -screen 0 1280x800x24 &
+            XVFB_PID=$!
+            sleep 3
+            (cd /tmp && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 SCREENBOX_DIAG=1 \
+              timeout 30 $ROOT/usr/lib/screenbox-expressive/screenbox-expressive \
+              --fullscreen /tmp/orient.mp4 > /src/orient.log 2>&1 &)
+            sleep 14
+            ffmpeg -hide_banner -loglevel error -f x11grab -video_size 1280x800 \
+              -i :99 -frames:v 1 -y /tmp/shot.png
+            pkill -f "fullscreen /tmp/orient" || true
+            kill $XVFB_PID || true
+            cat orient.log
+            ffmpeg -hide_banner -loglevel error -i /tmp/shot.png \
+              -vf "crop=16:16:632:232" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/top.raw
+            ffmpeg -hide_banner -loglevel error -i /tmp/shot.png \
+              -vf "crop=16:16:632:552" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/bottom.raw
+            python3 - <<PYEOF
+            def avg(p):
+                d = open(p, "rb").read()
+                n = len(d) // 3
+                return tuple(sum(d[i::3][:n]) / n for i in range(3))
+            top = avg("/tmp/top.raw")
+            bottom = avg("/tmp/bottom.raw")
+            print("top sample (R,G,B):", top)
+            print("bottom sample (R,G,B):", bottom)
+            if not (top[0] > 120 and top[0] > top[2] + 40):
+                print("ORIENTATION FAIL: top of frame is not red")
+                raise SystemExit(1)
+            if not (bottom[2] > 120 and bottom[2] > bottom[0] + 40):
+                print("ORIENTATION FAIL: bottom of frame is not blue")
+                raise SystemExit(1)
+            print("ORIENTATION OK: frame is right side up")
+          PYEOF
 
             tar -czf $PKG.tar.gz -C dist $PKG
             tar --zstd -cf screenbox-expressive-$VERSION-$PKGREL-x86_64.pkg.tar.zst -C $ROOT .PKGINFO usr
