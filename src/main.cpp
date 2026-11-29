@@ -15,13 +15,16 @@
 
 int main(int argc, char *argv[])
 {
+    QGuiApplication app(argc, argv);
+
     // libmpv refuses to create a handle under a non-C numeric locale
     // (mpv_create() returns NULL: "Non-C locale detected"). The libmpv
-    // client contract requires the embedding app to pin LC_NUMERIC to C
-    // before mpv_create(); do it before anything else touches mpv or Qt.
+    // client contract requires pinning LC_NUMERIC to C — and it must be
+    // done AFTER the QGuiApplication exists, because QCoreApplication's
+    // constructor re-applies the system locale (setlocale(LC_ALL, "")),
+    // silently undoing any earlier call. (v0.1.0-3 shipped the call before
+    // the app object and failed exactly this way on Ernest's machine.)
     std::setlocale(LC_NUMERIC, "C");
-
-    QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("kurokawaerne"));
     QGuiApplication::setOrganizationDomain(QStringLiteral("kurokawa.dev"));
     QGuiApplication::setApplicationName(QStringLiteral("Screenbox Expressive"));
