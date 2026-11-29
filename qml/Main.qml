@@ -16,12 +16,29 @@ C.ApplicationWindow {
 
     property int currentTab: 0
     property bool pipOpen: false
+    // Screenbox structure: the player is an overlay owned by the shell,
+    // not a tab. It opens whenever media starts and returns to the
+    // browsing pages via its back button; playback continues underneath.
+    property bool playerOpen: false
     readonly property bool fullscreenActive: visibility === Window.FullScreen
 
     Binding {
         target: Theme
-        property: "dark"
-        value: appController.theme !== "light"
+        property: "scheme"
+        value: appController.scheme
+    }
+    Binding {
+        target: Theme
+        property: "accent"
+        value: appController.accent
+    }
+
+    Connections {
+        target: mpvPlayer
+        function onHasMediaChanged() {
+            if (mpvPlayer.hasMedia)
+                root.playerOpen = true
+        }
     }
 
     function toggleFullscreen() {
@@ -55,10 +72,10 @@ C.ApplicationWindow {
 
         MdRail {
             height: parent.height
-            visible: !root.fullscreenActive
+            visible: !root.fullscreenActive && !root.playerOpen
             currentIndex: root.currentTab
             items: [
-                { icon: "play_circle", label: "Player" },
+                { icon: "home", label: "Home" },
                 { icon: "video_library", label: "Library" },
                 { icon: "queue_music", label: "Playlists" },
                 { icon: "settings", label: "Settings" }
@@ -67,20 +84,27 @@ C.ApplicationWindow {
         }
 
         StackLayout {
-            width: parent.width - (root.fullscreenActive ? 0 : 80)
+            width: parent.width - ((root.fullscreenActive || root.playerOpen) ? 0 : 80)
             height: parent.height
             currentIndex: root.currentTab
 
-            PlayerScreen {
-                id: playerScreen
-                fullscreen: root.fullscreenActive
-                onPipRequested: root.openPip()
-                onFullscreenToggleRequested: root.toggleFullscreen()
-            }
+            HomeScreen {}
             LibraryScreen {}
             PlaylistsScreen {}
             SettingsScreen {}
         }
+    }
+
+    // ---- player overlay (above the browsing pages) ----
+    PlayerScreen {
+        id: playerScreen
+        anchors.fill: parent
+        z: 10
+        visible: root.playerOpen || root.fullscreenActive
+        fullscreen: root.fullscreenActive
+        onPipRequested: root.openPip()
+        onFullscreenToggleRequested: root.toggleFullscreen()
+        onCloseRequested: root.playerOpen = false
     }
 
     // ---- picture-in-picture: the SAME video item, reparented ----
@@ -124,95 +148,99 @@ C.ApplicationWindow {
         }
     }
 
-    // ---- hotkeys (YouTube-style + number-row window sizing) ----
+    // ---- hotkeys (Screenbox/YouTube-style + number-row window sizing) ----
     Shortcut {
         sequence: "Space"
-        enabled: (root.currentTab === 0 || root.pipOpen) && !playerScreen.dialogOpen
+        enabled: (root.playerOpen || root.pipOpen) && !playerScreen.dialogOpen
         onActivated: mpvPlayer.togglePaused()
     }
     Shortcut {
         sequence: "K"
-        enabled: (root.currentTab === 0 || root.pipOpen) && !playerScreen.dialogOpen
+        enabled: (root.playerOpen || root.pipOpen) && !playerScreen.dialogOpen
         onActivated: mpvPlayer.togglePaused()
     }
     Shortcut {
         sequence: "J"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: mpvPlayer.seekRelative(-10)
     }
     Shortcut {
         sequence: "L"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: mpvPlayer.seekRelative(10)
     }
     Shortcut {
         sequence: "Left"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: mpvPlayer.seekRelative(-5)
     }
     Shortcut {
         sequence: "Right"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: mpvPlayer.seekRelative(5)
     }
     Shortcut {
         sequence: "Up"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: mpvPlayer.volume = Math.min(100, mpvPlayer.volume + 5)
     }
     Shortcut {
         sequence: "Down"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: mpvPlayer.volume = Math.max(0, mpvPlayer.volume - 5)
     }
     Shortcut {
         sequence: "M"
-        enabled: (root.currentTab === 0 || root.pipOpen) && !playerScreen.dialogOpen
+        enabled: (root.playerOpen || root.pipOpen) && !playerScreen.dialogOpen
         onActivated: mpvPlayer.volume = mpvPlayer.volume === 0 ? 100 : 0
     }
     Shortcut {
         sequence: "F"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: root.toggleFullscreen()
     }
     Shortcut {
         sequence: "Escape"
-        enabled: root.fullscreenActive
-        onActivated: root.visibility = Window.Windowed
+        onActivated: {
+            if (root.fullscreenActive)
+                root.visibility = Window.Windowed
+            else if (root.playerOpen)
+                root.playerOpen = false
+        }
     }
     Shortcut {
         sequence: "P"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: root.pipOpen ? root.closePip() : root.openPip()
     }
     Shortcut {
         sequence: "S"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: appController.takeScreenshot()
     }
     Shortcut {
         sequence: "0"
-        enabled: root.currentTab === 0 && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !playerScreen.dialogOpen
         onActivated: mpvPlayer.seekAbsolute(0)
     }
     Shortcut {
         sequence: "1"
-        enabled: root.currentTab === 0 && !root.fullscreenActive && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !root.fullscreenActive && !playerScreen.dialogOpen
         onActivated: root.resizeToVideo(0.5)
     }
     Shortcut {
         sequence: "2"
-        enabled: root.currentTab === 0 && !root.fullscreenActive && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !root.fullscreenActive && !playerScreen.dialogOpen
         onActivated: root.resizeToVideo(1.0)
     }
     Shortcut {
         sequence: "3"
-        enabled: root.currentTab === 0 && !root.fullscreenActive && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !root.fullscreenActive && !playerScreen.dialogOpen
         onActivated: root.resizeToVideo(1.5)
     }
     Shortcut {
         sequence: "4"
-        enabled: root.currentTab === 0 && !root.fullscreenActive && !playerScreen.dialogOpen
+        enabled: root.playerOpen && !root.fullscreenActive && !playerScreen.dialogOpen
         onActivated: root.visibility = Window.Maximized
     }
 }
