@@ -86,7 +86,14 @@ public:
         mpvFbo.h = fbo->height();
         mpvFbo.internal_format = 0;
 
-        int flipY = 1;
+        // FLIP_Y must be 0 on this path: QQuickFramebufferObject already
+        // presents the FBO texture with the orientation Qt Quick expects,
+        // so asking mpv to flip as well double-flips the picture. v0.1.0
+        // shipped flipY=1 and Ernest's first screenshot showed the video
+        // upside down (subtitles mirrored at the top of the frame). The CI
+        // orientation test (red-over-blue test video, captured frame) now
+        // guards this value.
+        int flipY = 0;
         mpv_render_param params[] = {
             {MPV_RENDER_PARAM_OPENGL_FBO, &mpvFbo},
             {MPV_RENDER_PARAM_FLIP_Y, &flipY},
