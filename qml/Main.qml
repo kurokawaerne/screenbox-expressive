@@ -84,7 +84,11 @@ C.ApplicationWindow {
     }
 
     // ---- picture-in-picture: the SAME video item, reparented ----
-    C.Window {
+    // NOTE: Window lives in QtQuick, NOT QtQuick.Controls — "C.Window"
+    // failed the whole component load ("C.Window is not a type",
+    // caught by the CI smoke test after the SCREENBOX_DIAG instrumentation
+    // made the app report it).
+    Window {
         id: pipWindow
         visible: root.pipOpen
         width: 384
