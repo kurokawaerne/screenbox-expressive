@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as C
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import Screenbox
 
 Item {
@@ -20,6 +21,7 @@ Item {
 
     signal pipRequested()
     signal fullscreenToggleRequested()
+    signal closeRequested()
 
     function formatTime(seconds) {
         if (!seconds || seconds < 0 || !isFinite(seconds))
@@ -36,6 +38,15 @@ Item {
     function pokeControls() {
         controlsVisible = true
         hideTimer.restart()
+    }
+
+    // (Re)start the auto-hide clock whenever playback state changes —
+    // v0.1.0 only poked it from the video MouseArea, so the controls
+    // stayed up forever once the pointer rested on the overlay itself.
+    Connections {
+        target: mpvPlayer
+        function onPausedChanged() { screen.pokeControls() }
+        function onHasMediaChanged() { screen.pokeControls() }
     }
 
     Timer {
@@ -58,13 +69,18 @@ Item {
 
             Row {
                 anchors.fill: parent
-                anchors.leftMargin: 16
+                anchors.leftMargin: 8
                 anchors.rightMargin: 8
                 spacing: 4
 
+                MdIconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "arrow_back"
+                    onClicked: screen.closeRequested()
+                }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 110
+                    width: parent.width - 160
                     text: mpvPlayer.mediaTitle !== "" ? mpvPlayer.mediaTitle
                         : "Screenbox Expressive"
                     font.pixelSize: 17
@@ -137,6 +153,8 @@ Item {
                     id: gestures
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: screen.controlsVisible ? Qt.ArrowCursor
+                                                        : Qt.BlankCursor
 
                     property real pressX: 0
                     property real pressY: 0
@@ -182,15 +200,12 @@ Item {
                     }
                     onClicked: singleTapTimer.restart()
                     onDoubleClicked: (mouse) => {
+                        // Screenbox/YouTube convention (and Ernest's
+                        // explicit ask): double-click toggles fullscreen,
+                        // single click toggles play/pause. The v0.1.0
+                        // seek-thirds double-click is gone.
                         singleTapTimer.stop()
-                        if (!mpvPlayer.hasMedia)
-                            return
-                        if (mouse.x < width / 3)
-                            mpvPlayer.seekRelative(-10)
-                        else if (mouse.x > width * 2 / 3)
-                            mpvPlayer.seekRelative(10)
-                        else
-                            mpvPlayer.togglePaused()
+                        screen.fullscreenToggleRequested()
                     }
                     onWheel: (wheel) => {
                         mpvPlayer.volume = Math.max(0, Math.min(100,
@@ -202,8 +217,8 @@ Item {
                         id: singleTapTimer
                         interval: 260
                         onTriggered: {
-                            if (!gestures.wasDrag)
-                                screen.controlsVisible = !screen.controlsVisible
+                            if (!gestures.wasDrag && mpvPlayer.hasMedia)
+                                mpvPlayer.togglePaused()
                         }
                     }
                 }
@@ -245,20 +260,20 @@ Item {
                         anchors.rightMargin: 16
                         anchors.topMargin: 6
 
-                        Row {
+                        RowLayout {
                             width: parent.width
                             spacing: 10
 
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.alignment: Qt.AlignVCenter
                                 text: screen.formatTime(mpvPlayer.position)
                                 font.pixelSize: 13
                                 color: Theme.onSurfaceVariant
                             }
                             MdSlider {
                                 id: seekBar
-                                width: parent.width - 130
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
                                 from: 0
                                 to: Math.max(1, mpvPlayer.duration)
                                 value: seekBar.pressed ? seekBar.value : mpvPlayer.position
@@ -269,14 +284,14 @@ Item {
                                 }
                             }
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.alignment: Qt.AlignVCenter
                                 text: screen.formatTime(mpvPlayer.duration)
                                 font.pixelSize: 13
                                 color: Theme.onSurfaceVariant
                             }
                         }
 
-                        Row {
+                        RowLayout {
                             width: parent.width
                             spacing: 2
 
@@ -315,17 +330,21 @@ Item {
                             }
                             MdSlider {
                                 width: 104
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.alignment: Qt.AlignVCenter
                                 from: 0
                                 to: 100
                                 value: mpvPlayer.volume
                                 onMoved: mpvPlayer.volume = value
                             }
 
-                            Item { width: Math.max(0, parent.width - 700); height: 1 } // spacer
+                            // Real layout spacer (v0.1.0 used a magic
+                            // "parent.width - 700" item that collapsed or
+                            // overflowed at narrow widths — one of the
+                            // visible misalignments Ernest reported).
+                            Item { Layout.fillWidth: true; height: 1 }
 
                             MdButton {
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.alignment: Qt.AlignVCenter
                                 text: mpvPlayer.speed.toFixed(2).replace(/0$/, "") + "×"
                                 variant: "text"
                                 onClicked: speedMenu.openBelow(this)
@@ -365,6 +384,21 @@ Item {
                             }
                         }
                     }
+                }
+
+                // Hover catcher: sits above the video AND the transport
+                // overlay, accepts no buttons (clicks fall through to the
+                // controls below), and pokes the auto-hide timer on ANY
+                // pointer movement over the player. This is the fix for
+                // v0.1.0's never-hiding controls: movement over the
+                // overlay never reached the video MouseArea underneath.
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.NoButton
+                    cursorShape: screen.controlsVisible ? Qt.ArrowCursor
+                                                        : Qt.BlankCursor
+                    onPositionChanged: screen.pokeControls()
                 }
             }
 
