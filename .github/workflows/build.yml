@@ -162,21 +162,21 @@ jobs:
             ffmpeg -hide_banner -loglevel error -i /tmp/shot.png \
               -vf "crop=16:16:632:552" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/bottom.raw
             python3 - <<PYEOF
-            def avg(p):
-                d = open(p, "rb").read()
-                n = len(d) // 3
-                return tuple(sum(d[i::3][:n]) / n for i in range(3))
-            top = avg("/tmp/top.raw")
-            bottom = avg("/tmp/bottom.raw")
-            print("top sample (R,G,B):", top)
-            print("bottom sample (R,G,B):", bottom)
-            if not (top[0] > 120 and top[0] > top[2] + 40):
-                print("ORIENTATION FAIL: top of frame is not red")
-                raise SystemExit(1)
-            if not (bottom[2] > 120 and bottom[2] > bottom[0] + 40):
-                print("ORIENTATION FAIL: bottom of frame is not blue")
-                raise SystemExit(1)
-            print("ORIENTATION OK: frame is right side up")
+          def avg(p):
+              d = open(p, "rb").read()
+              n = len(d) // 3
+              return tuple(sum(d[i::3][:n]) / n for i in range(3))
+          top = avg("/tmp/top.raw")
+          bottom = avg("/tmp/bottom.raw")
+          print("top sample (R,G,B):", top)
+          print("bottom sample (R,G,B):", bottom)
+          if not (top[0] > 120 and top[0] > top[2] + 40):
+              print("ORIENTATION FAIL: top of frame is not red")
+              raise SystemExit(1)
+          if not (bottom[2] > 120 and bottom[2] > bottom[0] + 40):
+              print("ORIENTATION FAIL: bottom of frame is not blue")
+              raise SystemExit(1)
+          print("ORIENTATION OK: frame is right side up")
           PYEOF
 
             tar -czf $PKG.tar.gz -C dist $PKG
