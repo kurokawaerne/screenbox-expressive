@@ -27,7 +27,7 @@ jobs:
             cmake --build build --parallel
 
             VERSION=0.1.0
-            PKGREL=3
+            PKGREL=4
             PKG=screenbox-expressive-$VERSION
             mkdir -p dist/$PKG/bin
             cp build/screenbox-expressive dist/$PKG/bin/
