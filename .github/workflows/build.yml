@@ -22,7 +22,7 @@ jobs:
             pacman -Syu --noconfirm
             pacman -S --noconfirm --needed \
               cmake ninja gcc pkgconf qt6-base qt6-declarative mpv zstd \
-              xorg-server-xvfb mesa ttf-dejavu strace file
+              xorg-server-xvfb mesa ttf-dejavu
 
             cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
             cmake --build build --parallel
@@ -30,8 +30,12 @@ jobs:
             # Diagnostics: show how the QML module was actually laid out.
             echo "=== generated qmldir ==="
             find build -name qmldir -print -exec cat {} \; || true
-            # Regression guard: no qmldir entry may keep the source-tree
-            # qml/ prefix, and type->file pairs must not be shifted.
+            # Regression guards: no qmldir entry may keep the source-tree
+            # qml/ prefix, type->file pairs must not be shifted, and the
+            # module must live under the resource prefix the QML engine
+            # actually scans (qrc:/qt/qml) — with the default prefix the
+            # module sat at :/Screenbox/ and installed binaries could not
+            # find it (v0.1.0-6 false pass).
             if grep -q "qml/" build/Screenbox/qmldir; then
               echo "QMLDIR FAIL: an entry still carries the qml/ prefix"
               exit 1
@@ -39,50 +43,16 @@ jobs:
             grep -q "^Main 1.0 Main.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: Main entry wrong"; exit 1; }
             grep -q "^singleton Theme 1.0 md3e/Theme.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: Theme entry wrong"; exit 1; }
             grep -q "^PlayerScreen 1.0 screens/PlayerScreen.qml" build/Screenbox/qmldir || { echo "QMLDIR FAIL: PlayerScreen entry wrong"; exit 1; }
+            grep -q "^prefer :/qt/qml/Screenbox/" build/Screenbox/qmldir || { echo "QMLDIR FAIL: module not under qrc:/qt/qml prefix"; exit 1; }
 
-            # SMOKE TEST (standing rule: verify it launches before sending).
-            # Run the app on a virtual display with software GL; a healthy
-            # GUI app is still in its event loop when the timeout kills it
-            # (exit 124) and prints no QML load failure. Anything else —
-            # early exit, "failed to load component", mpv failure — fails
-            # this job, so a broken build can never be packaged or sent.
-            echo "=== smoke test ==="
-            Xvfb :99 -screen 0 1280x800x24 &
-            XVFB_PID=$!
-            sleep 3
-            set +e
-            DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 SCREENBOX_DIAG=1 timeout 10 \
-              build/screenbox-expressive > smoke.log 2>&1
-            SMOKE_CODE=$?
-            set -e
-            kill $XVFB_PID || true
-            cat smoke.log
-            if [ $SMOKE_CODE -ne 124 ]; then
-              echo "=== diagnostic rerun (offscreen, SCREENBOX_DIAG) ==="
-              set +e
-              QT_QPA_PLATFORM=offscreen LIBGL_ALWAYS_SOFTWARE=1 SCREENBOX_DIAG=1 \
-                timeout 5 build/screenbox-expressive > diag.log 2>&1
-              echo "diagnostic exit code: $?"
-              echo "--- diag.log ---"
-              cat diag.log
-              set -e
-            fi
-            if grep -q "failed to load component" smoke.log; then
-              echo "SMOKE FAIL: QML component failed to load"
-              exit 1
-            fi
-            if grep -q "could not start mpv" smoke.log; then
-              echo "SMOKE FAIL: mpv failed to start"
-              exit 1
-            fi
-            if [ $SMOKE_CODE -ne 124 ]; then
-              echo "SMOKE FAIL: app exited early with code $SMOKE_CODE"
-              exit 1
-            fi
-            echo "SMOKE OK: app launched and stayed in its event loop"
-
+            # Stage the packaged layout FIRST. The smoke test below runs
+            # the STAGED binary (exactly what pacman installs: the real
+            # binary under usr/lib/screenbox-expressive) from a neutral
+            # directory — never the build tree, whose loose module files
+            # once masked a broken embedded module and produced a false
+            # pass (v0.1.0-6).
             VERSION=0.1.0
-            PKGREL=6
+            PKGREL=7
             PKG=screenbox-expressive-$VERSION
             mkdir -p dist/$PKG/bin
             cp build/screenbox-expressive dist/$PKG/bin/
@@ -92,7 +62,6 @@ jobs:
             cp packaging/icon.png dist/$PKG/
             cp README.md LICENSE dist/$PKG/
             chmod +x dist/$PKG/screenbox-expressive dist/$PKG/install.sh dist/$PKG/bin/screenbox-expressive
-            tar -czf $PKG.tar.gz -C dist $PKG
 
             ROOT=$PWD/archpkg
             mkdir -p $ROOT/usr/lib/screenbox-expressive $ROOT/usr/bin \
@@ -122,6 +91,50 @@ jobs:
           depend = mpv
           size = $SIZE
           EOF
+
+            # SMOKE TEST (standing rule: verify it launches before sending).
+            # Run the STAGED binary on a virtual display with software GL,
+            # from /tmp so nothing from the build tree can leak into the
+            # QML import paths. A healthy GUI app is still in its event
+            # loop when the timeout kills it (exit 124) and prints no QML
+            # load failure. Anything else fails this job, so a broken
+            # build can never be packaged or sent.
+            echo "=== smoke test (staged binary, clean cwd) ==="
+            Xvfb :99 -screen 0 1280x800x24 &
+            XVFB_PID=$!
+            sleep 3
+            set +e
+            (cd /tmp && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 SCREENBOX_DIAG=1 timeout 10 \
+              $ROOT/usr/lib/screenbox-expressive/screenbox-expressive > /src/smoke.log 2>&1)
+            SMOKE_CODE=$?
+            set -e
+            kill $XVFB_PID || true
+            cat smoke.log
+            if [ $SMOKE_CODE -ne 124 ]; then
+              echo "=== diagnostic rerun (offscreen, SCREENBOX_DIAG) ==="
+              set +e
+              (cd /tmp && QT_QPA_PLATFORM=offscreen LIBGL_ALWAYS_SOFTWARE=1 SCREENBOX_DIAG=1 \
+                timeout 5 $ROOT/usr/lib/screenbox-expressive/screenbox-expressive > /src/diag.log 2>&1)
+              echo "diagnostic exit code: $?"
+              echo "--- diag.log ---"
+              cat diag.log
+              set -e
+            fi
+            if grep -q "failed to load component" smoke.log; then
+              echo "SMOKE FAIL: QML component failed to load"
+              exit 1
+            fi
+            if grep -q "could not start mpv" smoke.log; then
+              echo "SMOKE FAIL: mpv failed to start"
+              exit 1
+            fi
+            if [ $SMOKE_CODE -ne 124 ]; then
+              echo "SMOKE FAIL: app exited early with code $SMOKE_CODE"
+              exit 1
+            fi
+            echo "SMOKE OK: staged app launched and stayed in its event loop"
+
+            tar -czf $PKG.tar.gz -C dist $PKG
             tar --zstd -cf screenbox-expressive-$VERSION-$PKGREL-x86_64.pkg.tar.zst -C $ROOT .PKGINFO usr
             ls -la $PKG.tar.gz *.pkg.tar.zst
           '
