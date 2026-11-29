@@ -48,6 +48,12 @@ MpvPlayer::MpvPlayer(const QString &configDir, const QString &hwdec, QObject *pa
     // The render API requires the libmpv VO. Set pre-init and re-assert
     // post-init so a vo= line in the user's mpv.conf cannot break rendering.
     mpv_set_option_string(m_handle, "vo", "libmpv");
+    // The app provides ALL on-screen UI; mpv's own OSC (the hover
+    // controller bar) must never appear. Set via the API before
+    // initialize: API-set options outrank the user's mpv.conf, so even
+    // an explicit osc=yes there cannot resurrect it. His scripts,
+    // shaders, subtitle and decoding settings are untouched.
+    mpv_set_option_string(m_handle, "osc", "no");
     mpv_set_option_string(m_handle, "terminal", "no");
     mpv_set_option_string(m_handle, "msg-level", "all=warn");
     if (!hwdec.isEmpty())
