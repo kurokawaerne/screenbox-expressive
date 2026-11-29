@@ -35,29 +35,31 @@ set_source_files_properties(qml/md3e/Theme.qml
 
 # Pin every QML file's resource alias to its module-relative path WITHOUT
 # the source-tree "qml/" prefix. Without this, qt_add_qml_module keeps the
-# qml/ segment in the resource layout (:/qt/qml/Screenbox/qml/Main.qml)
-# and the module's type registration does not line up with the URI layout
-# the QML engine expects — loadFromModule reported
-# 'Module "Screenbox" contains no type named "Main"' (v0.1.0-5).
-set_source_files_properties(
-    qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS "Main.qml")
-set_source_files_properties(
-    qml/screens/PlayerScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/PlayerScreen.qml"
-    qml/screens/LibraryScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/LibraryScreen.qml"
-    qml/screens/PlaylistsScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/PlaylistsScreen.qml"
-    qml/screens/SettingsScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/SettingsScreen.qml")
-set_source_files_properties(
-    qml/md3e/Theme.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/Theme.qml"
-    qml/md3e/Icon.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/Icon.qml"
-    qml/md3e/MdButton.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdButton.qml"
-    qml/md3e/MdIconButton.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdIconButton.qml"
-    qml/md3e/MdSlider.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdSlider.qml"
-    qml/md3e/MdSwitch.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdSwitch.qml"
-    qml/md3e/MdCard.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdCard.qml"
-    qml/md3e/MdRail.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdRail.qml"
-    qml/md3e/MdMenu.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdMenu.qml"
-    qml/md3e/MdDialog.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdDialog.qml"
-    qml/md3e/MdChip.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdChip.qml")
+# qml/ segment in the resource layout and the module's type registration
+# does not line up with the URI layout the QML engine expects —
+# loadFromModule reported 'Module "Screenbox" contains no type named
+# "Main"' (v0.1.0-5).
+# NOTE: one set_source_files_properties call PER FILE. A single call
+# listing several files with several QT_RESOURCE_ALIAS values does NOT
+# zip them pairwise — the generated qmldir ended up with shifted targets
+# (PlayerScreen -> screens/SettingsScreen.qml, Theme -> md3e/MdChip.qml),
+# caught by the CI qmldir dump in run #21.
+set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS "Main.qml")
+set_source_files_properties(qml/screens/PlayerScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/PlayerScreen.qml")
+set_source_files_properties(qml/screens/LibraryScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/LibraryScreen.qml")
+set_source_files_properties(qml/screens/PlaylistsScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/PlaylistsScreen.qml")
+set_source_files_properties(qml/screens/SettingsScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/SettingsScreen.qml")
+set_source_files_properties(qml/md3e/Theme.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/Theme.qml")
+set_source_files_properties(qml/md3e/Icon.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/Icon.qml")
+set_source_files_properties(qml/md3e/MdButton.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdButton.qml")
+set_source_files_properties(qml/md3e/MdIconButton.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdIconButton.qml")
+set_source_files_properties(qml/md3e/MdSlider.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdSlider.qml")
+set_source_files_properties(qml/md3e/MdSwitch.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdSwitch.qml")
+set_source_files_properties(qml/md3e/MdCard.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdCard.qml")
+set_source_files_properties(qml/md3e/MdRail.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdRail.qml")
+set_source_files_properties(qml/md3e/MdMenu.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdMenu.qml")
+set_source_files_properties(qml/md3e/MdDialog.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdDialog.qml")
+set_source_files_properties(qml/md3e/MdChip.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/MdChip.qml")
 
 qt_add_qml_module(screenbox-expressive
     URI Screenbox
