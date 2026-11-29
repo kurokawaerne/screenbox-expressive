@@ -58,10 +58,15 @@ jobs:
             kill $XVFB_PID || true
             cat smoke.log
             if [ $SMOKE_CODE -ne 124 ]; then
-              echo "=== diagnostic rerun (offscreen, plugin debug) ==="
+              echo "=== diagnostic rerun (offscreen, full tracing, no pipe) ==="
               set +e
-              QT_QPA_PLATFORM=offscreen QT_DEBUG_PLUGINS=1 LIBGL_ALWAYS_SOFTWARE=1 \
-                timeout 5 build/screenbox-expressive 2>&1 | head -60
+              ldd build/screenbox-expressive | grep -i "not found" || echo "ldd: all libraries resolve"
+              QT_QPA_PLATFORM=offscreen QT_DEBUG_PLUGINS=1 QML_IMPORT_TRACE=1 \
+                LIBGL_ALWAYS_SOFTWARE=1 \
+                timeout 5 build/screenbox-expressive > diag.log 2>&1
+              echo "diagnostic exit code: $?"
+              wc -l diag.log
+              cat diag.log
               set -e
             fi
             if grep -q "failed to load component" smoke.log; then
