@@ -45,6 +45,7 @@ set_source_files_properties(qml/md3e/Theme.qml
 # (PlayerScreen -> screens/SettingsScreen.qml, Theme -> md3e/MdChip.qml),
 # caught by the CI qmldir dump in run #21.
 set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS "Main.qml")
+set_source_files_properties(qml/screens/HomeScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/HomeScreen.qml")
 set_source_files_properties(qml/screens/PlayerScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/PlayerScreen.qml")
 set_source_files_properties(qml/screens/LibraryScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/LibraryScreen.qml")
 set_source_files_properties(qml/screens/PlaylistsScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/PlaylistsScreen.qml")
@@ -75,6 +76,7 @@ qt_add_qml_module(screenbox-expressive
     RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         qml/Main.qml
+        qml/screens/HomeScreen.qml
         qml/screens/PlayerScreen.qml
         qml/screens/LibraryScreen.qml
         qml/screens/PlaylistsScreen.qml
