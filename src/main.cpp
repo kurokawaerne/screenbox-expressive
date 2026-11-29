@@ -1,5 +1,6 @@
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QWindow>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -56,7 +57,7 @@ int main(int argc, char *argv[])
     QGuiApplication::setOrganizationName(QStringLiteral("kurokawaerne"));
     QGuiApplication::setOrganizationDomain(QStringLiteral("kurokawa.dev"));
     QGuiApplication::setApplicationName(QStringLiteral("Screenbox Expressive"));
-    QGuiApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QGuiApplication::setApplicationVersion(QStringLiteral("0.2.0"));
     QGuiApplication::setDesktopFileName(QStringLiteral("screenbox-expressive"));
 
     // The MD3E kit styles every control itself; pin the Basic style so the
@@ -112,6 +113,25 @@ int main(int argc, char *argv[])
     }
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    // CLI: positional args are media files to open (file-manager
+    // "Open With", terminal use); --fullscreen starts in fullscreen
+    // (also used by the CI orientation test).
+    {
+        const QStringList args = QCoreApplication::arguments().mid(1);
+        QVariantList files;
+        for (const QString &arg : args) {
+            if (arg == QStringLiteral("--fullscreen")) {
+                if (auto *win = qobject_cast<QWindow *>(
+                        engine.rootObjects().first()))
+                    win->showFullScreen();
+            } else if (!arg.startsWith(QLatin1Char('-'))) {
+                files.append(arg);
+            }
+        }
+        if (!files.isEmpty())
+            controller.playFiles(files);
+    }
 
     diagCheckpoint("entering event loop");
     return app.exec();
