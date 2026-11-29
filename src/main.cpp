@@ -7,15 +7,43 @@
 
 #include <clocale>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <exception>
 
 #include "appcontroller.h"
 #include "mpvplayer.h"
 #include "videoitem.h"
 
+// Diagnostic logging (active only when SCREENBOX_DIAG is set in the
+// environment; the CI smoke test sets it). The CI container run exited 1
+// with ZERO bytes on stderr despite Qt tracing being enabled — as if the
+// default message handler's output never landed. This handler writes via
+// raw stdio, and the checkpoint prints in main() bisect the startup, so a
+// silent death becomes a located one.
+static void diagMessageHandler(QtMsgType type, const QMessageLogContext &,
+                               const QString &message)
+{
+    std::fprintf(stderr, "[sbx-qt] %s\n",
+                 qPrintable(message));
+    std::fflush(stderr);
+}
+
+static void diagCheckpoint(const char *what)
+{
+    if (std::getenv("SCREENBOX_DIAG")) {
+        std::fprintf(stderr, "[sbx] checkpoint: %s\n", what);
+        std::fflush(stderr);
+    }
+}
+
 int main(int argc, char *argv[])
 {
+    if (std::getenv("SCREENBOX_DIAG"))
+        qInstallMessageHandler(diagMessageHandler);
+
     QGuiApplication app(argc, argv);
+    diagCheckpoint("QGuiApplication constructed");
 
     // libmpv refuses to create a handle under a non-C numeric locale
     // (mpv_create() returns NULL: "Non-C locale detected"). The libmpv
@@ -55,8 +83,16 @@ int main(int argc, char *argv[])
         return 1;
     }
     controller.setPlayer(player);
+    diagCheckpoint("mpv initialized");
 
     QQmlApplicationEngine engine;
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
+                     &app, [](const QUrl &url) {
+                         std::fprintf(stderr,
+                                      "[sbx] objectCreationFailed: %s\n",
+                                      qPrintable(url.toString()));
+                         std::fflush(stderr);
+                     });
     engine.rootContext()->setContextProperty(QStringLiteral("mpvPlayer"),
                                              player);
     engine.rootContext()->setContextProperty(QStringLiteral("appController"),
@@ -69,8 +105,14 @@ int main(int argc, char *argv[])
     // Ernest's machine). loadFromModule resolves Main via the module's
     // generated qmldir, whatever the resource layout is.
     engine.loadFromModule(QStringLiteral("Screenbox"), QStringLiteral("Main"));
+    if (std::getenv("SCREENBOX_DIAG")) {
+        std::fprintf(stderr, "[sbx] after loadFromModule: rootObjects=%d\n",
+                     int(engine.rootObjects().size()));
+        std::fflush(stderr);
+    }
     if (engine.rootObjects().isEmpty())
         return 1;
 
+    diagCheckpoint("entering event loop");
     return app.exec();
 }
