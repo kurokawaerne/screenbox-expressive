@@ -140,8 +140,8 @@ void MpvPlayer::processEvents()
             break;
         }
         case MPV_EVENT_END_FILE: {
-            auto *endFile = static_cast<mpv_event_end_file *>(event->data);
-            const int reason = endFile ? endFile->reason : MPV_END_FILE_REASON_STOP;
+            auto *endFileEvent = static_cast<mpv_event_end_file *>(event->data);
+            const int reason = endFileEvent ? endFileEvent->reason : MPV_END_FILE_REASON_STOP;
             emit endFile(reason);
             if (getInt64(QStringLiteral("playlist/count")) == 0) {
                 m_hasMedia = false;

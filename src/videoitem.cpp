@@ -5,6 +5,7 @@
 #include <QMetaObject>
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
+#include <QQuickOpenGLUtils>
 #include <QQuickWindow>
 
 #include <mpv/render.h>
@@ -94,7 +95,7 @@ public:
         mpv_render_context_render(m_renderCtx, params);
 
         if (m_item && m_item->window())
-            m_item->window()->resetOpenGLState();
+            QQuickOpenGLUtils::resetOpenGLState();
     }
 
 private:
