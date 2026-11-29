@@ -1,0 +1,7 @@
+#!/bin/sh
+# Screenbox Expressive launcher.
+# Runs the bundled binary against the SYSTEM Qt 6 runtime and the SYSTEM
+# libmpv — nothing is bundled, Ernest already has both installed.
+set -e
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "$DIR/bin/screenbox-expressive" "$@"

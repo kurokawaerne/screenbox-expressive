@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Screenbox Expressive
+Comment=Material Design 3 Expressive media player powered by mpv
+Exec=screenbox-expressive %F
+Icon=screenbox-expressive
+Terminal=false
+Categories=AudioVideo;Player;Video;
+MimeType=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/x-ms-wmv;video/x-flv;video/mp2t;audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/mp4;audio/x-wav;audio/aac;
+StartupWMClass=screenbox-expressive
+Keywords=mpv;video;music;player;media;
