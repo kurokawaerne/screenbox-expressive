@@ -31,7 +31,7 @@ jobs:
             echo "=== generated qmldir ==="
             find build -name qmldir -print -exec cat {} \; || true
 
-            # SMOKE TEST (Ernest's rule: verify it launches before sending).
+            # SMOKE TEST (standing rule: verify it launches before sending).
             # Run the app on a virtual display with software GL; a healthy
             # GUI app is still in its event loop when the timeout kills it
             # (exit 124) and prints no QML load failure. Anything else —
