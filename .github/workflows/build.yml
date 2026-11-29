@@ -21,13 +21,49 @@ jobs:
           docker run --rm -v "$PWD":/src -w /src archlinux:latest bash -euo pipefail -c '
             pacman -Syu --noconfirm
             pacman -S --noconfirm --needed \
-              cmake ninja gcc pkgconf qt6-base qt6-declarative mpv zstd
+              cmake ninja gcc pkgconf qt6-base qt6-declarative mpv zstd \
+              xorg-server-xvfb mesa ttf-dejavu
 
             cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
             cmake --build build --parallel
 
+            # Diagnostics: show how the QML module was actually laid out.
+            echo "=== generated qmldir ==="
+            find build -name qmldir -print -exec cat {} \; || true
+
+            # SMOKE TEST (Ernest's rule: verify it launches before sending).
+            # Run the app on a virtual display with software GL; a healthy
+            # GUI app is still in its event loop when the timeout kills it
+            # (exit 124) and prints no QML load failure. Anything else —
+            # early exit, "failed to load component", mpv failure — fails
+            # this job, so a broken build can never be packaged or sent.
+            echo "=== smoke test ==="
+            Xvfb :99 -screen 0 1280x800x24 &
+            XVFB_PID=$!
+            sleep 3
+            set +e
+            DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 timeout 10 \
+              build/screenbox-expressive > smoke.log 2>&1
+            SMOKE_CODE=$?
+            set -e
+            kill $XVFB_PID || true
+            cat smoke.log
+            if grep -q "failed to load component" smoke.log; then
+              echo "SMOKE FAIL: QML component failed to load"
+              exit 1
+            fi
+            if grep -q "could not start mpv" smoke.log; then
+              echo "SMOKE FAIL: mpv failed to start"
+              exit 1
+            fi
+            if [ $SMOKE_CODE -ne 124 ]; then
+              echo "SMOKE FAIL: app exited early with code $SMOKE_CODE"
+              exit 1
+            fi
+            echo "SMOKE OK: app launched and stayed in its event loop"
+
             VERSION=0.1.0
-            PKGREL=5
+            PKGREL=6
             PKG=screenbox-expressive-$VERSION
             mkdir -p dist/$PKG/bin
             cp build/screenbox-expressive dist/$PKG/bin/
