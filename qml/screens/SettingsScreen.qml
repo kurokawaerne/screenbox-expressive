@@ -68,17 +68,57 @@ Item {
                         font.weight: Font.Medium
                         color: Theme.onSurface
                     }
+                    Text {
+                        text: "Theme"
+                        font.pixelSize: 13
+                        color: Theme.onSurfaceVariant
+                    }
                     Row {
                         spacing: 8
                         MdChip {
                             text: "Dark"
-                            selected: appController.theme === "dark"
-                            onClicked: appController.theme = "dark"
+                            selected: appController.scheme === "dark"
+                            onClicked: appController.scheme = "dark"
                         }
                         MdChip {
                             text: "Light"
-                            selected: appController.theme === "light"
-                            onClicked: appController.theme = "light"
+                            selected: appController.scheme === "light"
+                            onClicked: appController.scheme = "light"
+                        }
+                        MdChip {
+                            text: "Monochrome"
+                            selected: appController.scheme === "mono"
+                            onClicked: appController.scheme = "mono"
+                        }
+                    }
+                    Text {
+                        visible: appController.scheme !== "mono"
+                        text: "Accent"
+                        font.pixelSize: 13
+                        color: Theme.onSurfaceVariant
+                    }
+                    Row {
+                        visible: appController.scheme !== "mono"
+                        spacing: 8
+                        MdChip {
+                            text: "Purple"
+                            selected: appController.accent === "purple"
+                            onClicked: appController.accent = "purple"
+                        }
+                        MdChip {
+                            text: "Blue"
+                            selected: appController.accent === "blue"
+                            onClicked: appController.accent = "blue"
+                        }
+                        MdChip {
+                            text: "Green"
+                            selected: appController.accent === "green"
+                            onClicked: appController.accent = "green"
+                        }
+                        MdChip {
+                            text: "Amber"
+                            selected: appController.accent === "amber"
+                            onClicked: appController.accent = "amber"
                         }
                     }
                 }
@@ -163,7 +203,7 @@ Item {
                     }
                     Text {
                         width: parent.width
-                        text: "Screenbox Expressive 0.1.0 — a Material Design 3 Expressive rebuild of Screenbox on libmpv, for Arch Linux. Qt 6 + QML + C++, video via the libmpv OpenGL render API. GPL-3.0."
+                        text: "Screenbox Expressive 0.2.0 — a Material Design 3 Expressive rebuild of Screenbox on libmpv, for Arch Linux. Qt 6 + QML + C++, video via the libmpv OpenGL render API. GPL-3.0."
                         font.pixelSize: 13
                         color: Theme.onSurfaceVariant
                         wrapMode: Text.WordWrap
