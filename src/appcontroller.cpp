@@ -7,9 +7,13 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <QCryptographicHash>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QTimer>
@@ -70,6 +74,14 @@ AppController::AppController(QObject *parent)
                     QSettings::IniFormat)
 {
     QDir().mkpath(QFileInfo(m_resumeStore.fileName()).absolutePath());
+    QDir().mkpath(QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+                  + QStringLiteral("/thumbs"));
+    m_thumbEmitTimer = new QTimer(this);
+    m_thumbEmitTimer->setSingleShot(true);
+    m_thumbEmitTimer->setInterval(600);
+    connect(m_thumbEmitTimer, &QTimer::timeout, this,
+            &AppController::refreshDerivedViews);
+    loadHistory();
     refreshLibrary();
     refreshPlaylists();
 }
@@ -148,6 +160,40 @@ void AppController::setHwdec(const QString &value)
     showStatus(QStringLiteral("Hardware decoding applies on next launch"));
 }
 
+QString AppController::scheme() const
+{
+    const QString saved =
+        m_settings.value(QStringLiteral("appearance/scheme")).toString();
+    if (!saved.isEmpty())
+        return saved;
+    // Migrate the pre-0.2.0 dark/light toggle.
+    return theme() == QStringLiteral("light") ? QStringLiteral("light")
+                                              : QStringLiteral("dark");
+}
+
+void AppController::setScheme(const QString &scheme)
+{
+    if (this->scheme() == scheme)
+        return;
+    m_settings.setValue(QStringLiteral("appearance/scheme"), scheme);
+    emit schemeChanged();
+}
+
+QString AppController::accent() const
+{
+    const QString saved =
+        m_settings.value(QStringLiteral("appearance/accent")).toString();
+    return saved.isEmpty() ? QStringLiteral("purple") : saved;
+}
+
+void AppController::setAccent(const QString &accent)
+{
+    if (this->accent() == accent)
+        return;
+    m_settings.setValue(QStringLiteral("appearance/accent"), accent);
+    emit accentChanged();
+}
+
 // ---------------------------------------------------------------------------
 // Status pill
 // ---------------------------------------------------------------------------
@@ -204,7 +250,22 @@ void AppController::refreshLibrary()
             item[QStringLiteral("name")] = info.fileName();
             item[QStringLiteral("isAudio")] =
                 kAudioExtensions.contains(info.suffix().toLower());
+            item[QStringLiteral("folder")] = info.absolutePath();
+            item[QStringLiteral("folderName")] =
+                info.dir().dirName().isEmpty() ? info.absolutePath()
+                                               : info.dir().dirName();
+            item[QStringLiteral("modified")] =
+                info.lastModified().toSecsSinceEpoch();
+            const QString thumb = thumbCacheFile(path);
+            item[QStringLiteral("thumb")] =
+                (!item.value(QStringLiteral("isAudio")).toBool()
+                 && QFile::exists(thumb))
+                    ? thumb
+                    : QString();
             items.append(item);
+            if (!item.value(QStringLiteral("isAudio")).toBool()
+                && item.value(QStringLiteral("thumb")).toString().isEmpty())
+                queueThumbnail(path);
         }
     }
     std::sort(items.begin(), items.end(),
@@ -216,8 +277,306 @@ void AppController::refreshLibrary()
                                  b.toMap().value(QStringLiteral("name")).toString())
                          < 0;
               });
-    m_libraryItems = items;
+    m_allItems = items;
+
+    // Folder groups for the Library filter chips (Screenbox-style:
+    // media organized by the folder it lives in).
+    QVariantList groups;
+    QStringList seen;
+    for (const QVariant &v : items) {
+        const QVariantMap map = v.toMap();
+        const QString folder = map.value(QStringLiteral("folder")).toString();
+        const int at = seen.indexOf(folder);
+        if (at < 0) {
+            seen.append(folder);
+            QVariantMap group;
+            group[QStringLiteral("folder")] = folder;
+            group[QStringLiteral("name")] =
+                map.value(QStringLiteral("folderName")).toString();
+            group[QStringLiteral("count")] = 1;
+            groups.append(group);
+        } else {
+            QVariantMap group = groups.at(at).toMap();
+            group[QStringLiteral("count")] =
+                group.value(QStringLiteral("count")).toInt() + 1;
+            groups[at] = group;
+        }
+    }
+    std::sort(groups.begin(), groups.end(),
+              [](const QVariant &a, const QVariant &b) {
+                  return a.toMap()
+                             .value(QStringLiteral("name"))
+                             .toString()
+                             .localeAwareCompare(
+                                 b.toMap().value(QStringLiteral("name")).toString())
+                         < 0;
+              });
+    m_libraryGroups = groups;
+    emit libraryGroupsChanged();
+
+    refreshDerivedViews();
+    startNextThumbnails();
+}
+
+void AppController::refreshDerivedViews()
+{
+    // Recently added (Home page): newest files first.
+    QVariantList added = m_allItems;
+    std::sort(added.begin(), added.end(),
+              [](const QVariant &a, const QVariant &b) {
+                  return a.toMap().value(QStringLiteral("modified")).toLongLong()
+                      > b.toMap().value(QStringLiteral("modified")).toLongLong();
+              });
+    m_recentlyAdded = added.mid(0, 24);
+    applyLibraryView();
+    emit recentItemsChanged();
+}
+
+void AppController::applyLibraryView()
+{
+    QVariantList view;
+    for (const QVariant &v : m_allItems) {
+        if (!m_libraryGroup.isEmpty()
+            && v.toMap().value(QStringLiteral("folder")).toString()
+                   != m_libraryGroup)
+            continue;
+        view.append(v);
+    }
+    if (m_librarySort == QStringLiteral("folder")) {
+        std::sort(view.begin(), view.end(),
+                  [](const QVariant &a, const QVariant &b) {
+                      const QVariantMap ma = a.toMap();
+                      const QVariantMap mb = b.toMap();
+                      const int byFolder =
+                          ma.value(QStringLiteral("folderName"))
+                              .toString()
+                              .localeAwareCompare(
+                                  mb.value(QStringLiteral("folderName")).toString());
+                      if (byFolder != 0)
+                          return byFolder < 0;
+                      return ma.value(QStringLiteral("name"))
+                                 .toString()
+                                 .localeAwareCompare(
+                                     mb.value(QStringLiteral("name")).toString())
+                             < 0;
+                  });
+    } else if (m_librarySort == QStringLiteral("newest")) {
+        std::sort(view.begin(), view.end(),
+                  [](const QVariant &a, const QVariant &b) {
+                      return a.toMap().value(QStringLiteral("modified")).toLongLong()
+                          > b.toMap().value(QStringLiteral("modified")).toLongLong();
+                  });
+    }
+    m_libraryItems = view;
     emit libraryItemsChanged();
+}
+
+void AppController::setLibraryGroup(const QString &folder)
+{
+    if (m_libraryGroup == folder)
+        return;
+    m_libraryGroup = folder;
+    emit libraryGroupChanged();
+    applyLibraryView();
+}
+
+void AppController::setLibrarySort(const QString &mode)
+{
+    if (m_librarySort == mode)
+        return;
+    m_librarySort = mode;
+    emit librarySortChanged();
+    applyLibraryView();
+}
+
+// ---------------------------------------------------------------------------
+// Thumbnails: one frame per video, extracted by the system mpv binary
+// (a declared dependency) into the cache; the UI falls back to an icon
+// until the frame lands. --no-config keeps the user's scripts/shaders
+// out of the extraction.
+// ---------------------------------------------------------------------------
+
+QString AppController::thumbCacheFile(const QString &path) const
+{
+    const QFileInfo info(path);
+    const QString key = QString::fromLatin1(
+        QCryptographicHash::hash(
+            (path + QLatin1Char('|')
+             + QString::number(info.lastModified().toSecsSinceEpoch())
+             + QLatin1Char('|') + QString::number(info.size()))
+                .toUtf8(),
+            QCryptographicHash::Sha1)
+            .toHex());
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+        + QStringLiteral("/thumbs/") + key + QStringLiteral(".jpg");
+}
+
+void AppController::queueThumbnail(const QString &path)
+{
+    if (m_thumbActive.contains(path) || m_thumbPending.contains(path))
+        return;
+    m_thumbPending.append(path);
+}
+
+void AppController::startNextThumbnails()
+{
+    while (m_thumbActive.size() < 2 && !m_thumbPending.isEmpty()) {
+        const QString path = m_thumbPending.takeFirst();
+        const QString cacheFile = thumbCacheFile(path);
+        if (QFile::exists(cacheFile))
+            continue;
+        m_thumbActive.insert(path);
+        const QString workDir = cacheFile + QStringLiteral(".work");
+        QDir().mkpath(workDir);
+        auto *proc = new QProcess(this);
+        proc->setProgram(QStringLiteral("mpv"));
+        proc->setArguments({QStringLiteral("--no-config"),
+                            QStringLiteral("--really-quiet"),
+                            QStringLiteral("--no-audio"),
+                            QStringLiteral("--no-sub"),
+                            QStringLiteral("--hwdec=no"),
+                            QStringLiteral("--frames=1"),
+                            QStringLiteral("--start=35%"),
+                            QStringLiteral("--vo=image"),
+                            QStringLiteral("--image-format=jpg"),
+                            QStringLiteral("--image-output-directory=")
+                                + workDir,
+                            path});
+        QTimer::singleShot(25000, proc, [proc]() {
+            if (proc->state() != QProcess::NotRunning)
+                proc->kill();
+        });
+        connect(proc, &QProcess::finished, this,
+                [this, proc, path, cacheFile, workDir](int, QProcess::ExitStatus) {
+                    m_thumbActive.remove(path);
+                    const QString frame = workDir + QStringLiteral("/00000001.jpg");
+                    if (QFile::exists(frame)) {
+                        QFile::remove(cacheFile);
+                        QFile::rename(frame, cacheFile);
+                    }
+                    QDir(workDir).removeRecursively();
+                    proc->deleteLater();
+                    // Reflect the new thumb in the master list, then let
+                    // the coalesced timer rebuild the views once.
+                    for (int i = 0; i < m_allItems.size(); ++i) {
+                        QVariantMap item = m_allItems.at(i).toMap();
+                        if (item.value(QStringLiteral("path")).toString() == path) {
+                            item[QStringLiteral("thumb")] =
+                                QFile::exists(cacheFile) ? cacheFile : QString();
+                            m_allItems[i] = item;
+                            break;
+                        }
+                    }
+                    if (m_thumbEmitTimer)
+                        m_thumbEmitTimer->start();
+                    startNextThumbnails();
+                });
+        proc->start();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Play history (Home page: continue watching)
+// ---------------------------------------------------------------------------
+
+void AppController::loadHistory()
+{
+    const QString json =
+        m_settings.value(QStringLiteral("history/json")).toString();
+    if (json.isEmpty())
+        return;
+    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+    if (doc.isArray())
+        m_history = doc.array().toVariantList();
+}
+
+void AppController::saveHistory()
+{
+    const QJsonDocument doc(QJsonArray::fromVariantList(m_history));
+    m_settings.setValue(QStringLiteral("history/json"),
+                        QString::fromUtf8(doc.toJson(QJsonDocument::Compact)));
+}
+
+void AppController::touchHistory(const QString &path, double pos, double dur,
+                                 bool finished)
+{
+    QVariantMap entry;
+    int found = -1;
+    for (int i = 0; i < m_history.size(); ++i) {
+        if (m_history.at(i).toMap().value(QStringLiteral("path")).toString()
+            == path) {
+            entry = m_history.at(i).toMap();
+            found = i;
+            break;
+        }
+    }
+    if (found < 0) {
+        const QFileInfo info(path);
+        entry[QStringLiteral("path")] = path;
+        entry[QStringLiteral("name")] =
+            info.fileName().isEmpty() ? path : info.fileName();
+        entry[QStringLiteral("isAudio")] =
+            kAudioExtensions.contains(info.suffix().toLower());
+        entry[QStringLiteral("pos")] = 0.0;
+        entry[QStringLiteral("dur")] = 0.0;
+    }
+    if (finished)
+        entry[QStringLiteral("pos")] = 0.0;
+    else if (pos > 0)
+        entry[QStringLiteral("pos")] = pos;
+    if (dur > 0)
+        entry[QStringLiteral("dur")] = dur;
+    entry[QStringLiteral("ts")] = QDateTime::currentSecsSinceEpoch();
+    if (found >= 0)
+        m_history.removeAt(found);
+    m_history.prepend(entry);
+    while (m_history.size() > 40)
+        m_history.removeLast();
+    saveHistory();
+    emit recentItemsChanged();
+}
+
+QVariantList AppController::recentItems() const
+{
+    QVariantList out;
+    for (const QVariant &v : m_history) {
+        QVariantMap entry = v.toMap();
+        const double pos = entry.value(QStringLiteral("pos")).toDouble();
+        const double dur = entry.value(QStringLiteral("dur")).toDouble();
+        if (pos <= 5.0 || (dur > 0 && pos >= dur - 10.0))
+            continue; // not started, or finished
+        const QString path = entry.value(QStringLiteral("path")).toString();
+        const QString thumb = thumbCacheFile(path);
+        entry[QStringLiteral("thumb")] = QFile::exists(thumb) ? thumb : QString();
+        entry[QStringLiteral("progress")] = dur > 0 ? pos / dur : 0.0;
+        entry[QStringLiteral("posText")] = formatClock(pos);
+        out.append(entry);
+        if (out.size() >= 12)
+            break;
+    }
+    return out;
+}
+
+void AppController::removeFromHistory(const QString &path)
+{
+    for (int i = 0; i < m_history.size(); ++i) {
+        if (m_history.at(i).toMap().value(QStringLiteral("path")).toString()
+            == path) {
+            m_history.removeAt(i);
+            saveHistory();
+            emit recentItemsChanged();
+            return;
+        }
+    }
+}
+
+void AppController::playPath(const QString &path)
+{
+    if (!m_player || path.isEmpty())
+        return;
+    m_player->clearPlaylist();
+    m_player->loadFile(path, false);
+    m_player->setPaused(false);
 }
 
 void AppController::addFolder(const QUrl &folderUrl)
@@ -452,6 +811,7 @@ void AppController::onFileLoaded(const QString &path)
         m_player->seekAbsolute(saved);
         showStatus(QStringLiteral("Resumed at %1").arg(formatClock(saved)));
     }
+    touchHistory(path, saved, 0.0, false);
 }
 
 void AppController::onPositionChanged()
@@ -463,6 +823,8 @@ void AppController::onPositionChanged()
         return;
     m_lastResumeSaveMs = now;
     saveResumePosition();
+    touchHistory(m_currentPath, m_player->position(), m_player->duration(),
+                 false);
 }
 
 void AppController::onEndFile(int reason)
@@ -471,6 +833,7 @@ void AppController::onEndFile(int reason)
         return;
     if (reason == MPV_END_FILE_REASON_EOF) {
         m_resumeStore.remove(resumeKey(m_currentPath));
+        touchHistory(m_currentPath, 0.0, 0.0, true);
     } else {
         saveResumePosition();
     }
