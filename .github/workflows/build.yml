@@ -135,6 +135,29 @@ jobs:
             fi
             echo "SMOKE OK: staged app launched and stayed in its event loop"
 
+            # UI PROBE: does a Qt scene present AT ALL under this
+            # Xvfb/llvmpipe combo? Launch with no file (Home page),
+            # capture, average. Dark-UI greys mean the scene renders;
+            # ~black means X capture is blind here and pixel tests
+            # cannot gate this project in CI.
+            echo "=== ui probe (no file, Home page) ==="
+            Xvfb :99 -screen 0 1280x800x24 &
+            XVFB_PID=$!
+            sleep 3
+            (cd /tmp && DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl SCREENBOX_DIAG=1 \
+              timeout 15 $ROOT/usr/lib/screenbox-expressive/screenbox-expressive \
+              > /src/probe.log 2>&1 &)
+            sleep 9
+            ffmpeg -hide_banner -loglevel error -f x11grab -video_size 1280x800 \
+              -i :99 -frames:v 1 -y /tmp/home.png
+            pkill -f "lib/screenbox-expressive/screenbox-expressive" || true
+            kill $XVFB_PID || true
+            cat probe.log
+            ffmpeg -hide_banner -loglevel error -i /tmp/home.png \
+              -vf "scale=1:1" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/home-full.raw
+            ffmpeg -hide_banner -loglevel error -i /tmp/home.png \
+              -vf "crop=16:16:100:100" -frames:v 1 -f rawvideo -pix_fmt rgb24 /tmp/home-tl.raw
+
             # ORIENTATION TEST: the v0.1.0 upside-down video passed a
             # launch-only smoke test, so verify actual pixels. Generate a
             # test video (top half red, bottom half blue), play it
@@ -161,7 +184,7 @@ jobs:
             ffmpeg -hide_banner -loglevel error -f x11grab -video_size 1280x800 \
               -i :99 -frames:v 1 -y /tmp/shot2.png
             echo "--- process check ---"
-            pgrep -af "orient.mp4" || echo "APP NOT RUNNING at capture time"
+            pgrep -af "lib/screenbox-expressive/screenbox-expressive --fullscreen" || echo "APP NOT RUNNING at capture time"
             echo "--- window tree ---"
             DISPLAY=:99 xwininfo -root -tree | tail -25 || true
             pkill -f "fullscreen /tmp/orient" || true
@@ -181,6 +204,8 @@ jobs:
               d = open(p, "rb").read()
               n = len(d) // 3
               return tuple(round(sum(d[i::3][:n]) / n, 1) for i in range(3))
+          print("home full-frame avg:", avg("/tmp/home-full.raw"),
+                "top-left:", avg("/tmp/home-tl.raw"))
           for shot in ("shot1", "shot2"):
               print(shot, "full-frame avg:", avg("/tmp/" + shot + "-full.raw"),
                     "top:", avg("/tmp/" + shot + "-top.raw"),
