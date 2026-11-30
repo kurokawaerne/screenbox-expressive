@@ -27,6 +27,11 @@ class AppController : public QObject
                    NOTIFY resumeEnabledChanged)
     Q_PROPERTY(QString hwdec READ hwdec WRITE setHwdec NOTIFY hwdecChanged)
     Q_PROPERTY(QVariantList libraryItems READ libraryItems NOTIFY libraryItemsChanged)
+    Q_PROPERTY(QVariantList videoItems READ videoItems NOTIFY libraryItemsChanged)
+    Q_PROPERTY(QVariantList audioItems READ audioItems NOTIFY libraryItemsChanged)
+    Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery
+                   NOTIFY searchQueryChanged)
+    Q_PROPERTY(QVariantList searchResults READ searchResults NOTIFY searchResultsChanged)
     Q_PROPERTY(QStringList libraryFolders READ libraryFolders NOTIFY libraryFoldersChanged)
     Q_PROPERTY(QVariantList libraryGroups READ libraryGroups NOTIFY libraryGroupsChanged)
     Q_PROPERTY(QString libraryGroup READ libraryGroup WRITE setLibraryGroup
@@ -67,6 +72,11 @@ public:
     void setHwdec(const QString &value);
 
     QVariantList libraryItems() const { return m_libraryItems; }
+    QVariantList videoItems() const { return m_videoItems; }
+    QVariantList audioItems() const { return m_audioItems; }
+    QString searchQuery() const { return m_searchQuery; }
+    void setSearchQuery(const QString &query);
+    QVariantList searchResults() const { return m_searchResults; }
     QStringList libraryFolders() const;
     QVariantList libraryGroups() const { return m_libraryGroups; }
     QString libraryGroup() const { return m_libraryGroup; }
@@ -105,6 +115,8 @@ signals:
     void resumeEnabledChanged();
     void hwdecChanged();
     void libraryItemsChanged();
+    void searchQueryChanged();
+    void searchResultsChanged();
     void libraryFoldersChanged();
     void libraryGroupsChanged();
     void libraryGroupChanged();
@@ -124,6 +136,7 @@ private:
 
     // Library views (filter/sort over m_allItems) + thumbnails.
     void applyLibraryView();
+    void updateSearchResults();
     void refreshDerivedViews();
     QString thumbCacheFile(const QString &path) const;
     void queueThumbnail(const QString &path);
@@ -140,6 +153,10 @@ private:
     QSettings m_resumeStore;
     QVariantList m_allItems;
     QVariantList m_libraryItems;
+    QVariantList m_videoItems;
+    QVariantList m_audioItems;
+    QString m_searchQuery;
+    QVariantList m_searchResults;
     QVariantList m_libraryGroups;
     QVariantList m_recentlyAdded;
     QString m_libraryGroup;

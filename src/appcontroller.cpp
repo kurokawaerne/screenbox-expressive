@@ -329,6 +329,7 @@ void AppController::refreshDerivedViews()
               });
     m_recentlyAdded = added.mid(0, 24);
     applyLibraryView();
+    updateSearchResults();
     emit recentItemsChanged();
 }
 
@@ -368,7 +369,47 @@ void AppController::applyLibraryView()
                   });
     }
     m_libraryItems = view;
+    // Kind splits for the Videos / Music hubs (same group + sort view).
+    m_videoItems.clear();
+    m_audioItems.clear();
+    for (const QVariant &v : view) {
+        if (v.toMap().value(QStringLiteral("isAudio")).toBool())
+            m_audioItems.append(v);
+        else
+            m_videoItems.append(v);
+    }
     emit libraryItemsChanged();
+}
+
+void AppController::setSearchQuery(const QString &query)
+{
+    if (m_searchQuery == query)
+        return;
+    m_searchQuery = query;
+    emit searchQueryChanged();
+    updateSearchResults();
+}
+
+void AppController::updateSearchResults()
+{
+    // Pane search (MainPage AutoSuggestBox in the original): substring
+    // match over the whole library, videos and audio together.
+    QVariantList results;
+    const QString needle = m_searchQuery.trimmed();
+    if (!needle.isEmpty()) {
+        for (const QVariant &v : m_allItems) {
+            if (v.toMap().value(QStringLiteral("name")).toString().contains(
+                    needle, Qt::CaseInsensitive)) {
+                results.append(v);
+                if (results.size() >= 60)
+                    break;
+            }
+        }
+    }
+    if (results != m_searchResults) {
+        m_searchResults = results;
+        emit searchResultsChanged();
+    }
 }
 
 void AppController::setLibraryGroup(const QString &folder)
@@ -546,6 +587,15 @@ QVariantList AppController::recentItems() const
         if (pos <= 5.0 || (dur > 0 && pos >= dur - 10.0))
             continue; // not started, or finished
         const QString path = entry.value(QStringLiteral("path")).toString();
+        if (!entry.contains(QStringLiteral("folderName"))) {
+            // History entries predate the folderName field; derive it the
+            // same way the library scan does so Home's Recent grid can
+            // show it as the subtitle.
+            const QFileInfo info(path);
+            entry[QStringLiteral("folderName")] =
+                info.dir().dirName().isEmpty() ? info.absolutePath()
+                                               : info.dir().dirName();
+        }
         const QString thumb = thumbCacheFile(path);
         entry[QStringLiteral("thumb")] = QFile::exists(thumb) ? thumb : QString();
         entry[QStringLiteral("progress")] = dur > 0 ? pos / dur : 0.0;
