@@ -21,6 +21,7 @@ C.ApplicationWindow {
     // browsing pages via its back button; playback continues underneath.
     property bool playerOpen: false
     readonly property bool fullscreenActive: visibility === Window.FullScreen
+    readonly property bool searching: searchInput.text.trim() !== ""
 
     Binding {
         target: Theme
@@ -70,28 +71,193 @@ C.ApplicationWindow {
     Row {
         anchors.fill: parent
 
-        MdRail {
+        // ---- navigation pane (the original MainPage's NavigationView):
+        // pane search on top, destinations, Settings pinned at the foot.
+        Rectangle {
+            id: navPane
+            width: 300
             height: parent.height
             visible: !root.fullscreenActive && !root.playerOpen
-            currentIndex: root.currentTab
-            items: [
-                { icon: "home", label: "Home" },
-                { icon: "video_library", label: "Library" },
-                { icon: "queue_music", label: "Playlists" },
-                { icon: "settings", label: "Settings" }
-            ]
-            onActivated: (index) => root.currentTab = index
+            color: Theme.surfaceContainerLow
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 4
+
+                // Pane search (AutoSuggestBox): typing switches the
+                // content area to the search results page.
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    Layout.bottomMargin: 10
+                    radius: 20
+                    color: Theme.surfaceContainerHigh
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 6
+                        spacing: 8
+
+                        Icon {
+                            name: "search"
+                            size: 20
+                            iconColor: Theme.onSurfaceVariantColor
+                        }
+                        TextInput {
+                            id: searchInput
+                            Layout.fillWidth: true
+                            font.pixelSize: 13
+                            color: Theme.onSurfaceColor
+                            clip: true
+                            onTextChanged: appController.searchQuery = text
+                            Keys.onEscapePressed: text = ""
+
+                            Text {
+                                anchors.fill: parent
+                                text: "Search"
+                                font.pixelSize: 13
+                                color: Theme.onSurfaceVariantColor
+                                visible: searchInput.text === ""
+                            }
+                        }
+                        MdIconButton {
+                            name: "close"
+                            iconSize: 16
+                            width: 28
+                            height: 28
+                            visible: searchInput.text !== ""
+                            onClicked: searchInput.text = ""
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: [
+                        { icon: "home", label: "Home", page: 0 },
+                        { icon: "movie", label: "Videos", page: 1 },
+                        { icon: "music_note", label: "Music", page: 2 },
+                        { icon: "playlist_play", label: "Playlists", page: 3 },
+                        { icon: "queue_music", label: "Play queue", page: 4 },
+                        { icon: "hub", label: "Network", page: 5 }
+                    ]
+                    delegate: Rectangle {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 40
+                        radius: 20
+                        color: root.currentTab === modelData.page && !root.searching
+                               ? Theme.secondaryContainer : "transparent"
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            spacing: 12
+                            Icon {
+                                name: modelData.icon
+                                size: 22
+                                iconColor: root.currentTab === modelData.page && !root.searching
+                                           ? Theme.onSecondaryContainerColor
+                                           : Theme.onSurfaceVariantColor
+                            }
+                            Text {
+                                text: modelData.label
+                                font.pixelSize: 14
+                                font.weight: root.currentTab === modelData.page && !root.searching
+                                             ? Font.DemiBold : Font.Normal
+                                color: root.currentTab === modelData.page && !root.searching
+                                       ? Theme.onSecondaryContainerColor : Theme.onSurfaceColor
+                                Layout.fillWidth: true
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                searchInput.text = ""
+                                root.currentTab = modelData.page
+                            }
+                        }
+                    }
+                }
+
+                Item { Layout.fillHeight: true }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    radius: 20
+                    color: root.currentTab === 6 && !root.searching
+                           ? Theme.secondaryContainer : "transparent"
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 16
+                        spacing: 12
+                        Icon {
+                            name: "settings"
+                            size: 22
+                            iconColor: root.currentTab === 6 && !root.searching
+                                       ? Theme.onSecondaryContainerColor
+                                       : Theme.onSurfaceVariantColor
+                        }
+                        Text {
+                            text: "Settings"
+                            font.pixelSize: 14
+                            font.weight: root.currentTab === 6 && !root.searching
+                                         ? Font.DemiBold : Font.Normal
+                            color: root.currentTab === 6 && !root.searching
+                                   ? Theme.onSecondaryContainerColor : Theme.onSurfaceColor
+                            Layout.fillWidth: true
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            searchInput.text = ""
+                            root.currentTab = 6
+                        }
+                    }
+                }
+            }
         }
 
-        StackLayout {
-            width: parent.width - ((root.fullscreenActive || root.playerOpen) ? 0 : 80)
+        Item {
+            width: parent.width - (navPane.visible ? 300 : 0)
             height: parent.height
-            currentIndex: root.currentTab
 
-            HomeScreen {}
-            LibraryScreen {}
-            PlaylistsScreen {}
-            SettingsScreen {}
+            StackLayout {
+                anchors.fill: parent
+                currentIndex: root.currentTab
+                visible: !root.searching
+
+                HomeScreen {}
+                VideosScreen {}
+                UpcomingScreen {
+                    iconName: "music_note"
+                    title: "Music"
+                    note: "The music library — Songs, Albums and Artists — lands in batch B3 of the transcode."
+                }
+                PlaylistsScreen {}
+                UpcomingScreen {
+                    iconName: "queue_music"
+                    title: "Play queue"
+                    note: "The full queue page lands with the player transcode in batch B2. The queue panel already lives in the player."
+                }
+                UpcomingScreen {
+                    iconName: "hub"
+                    title: "Network"
+                    note: "Browsing media on the local network lands in batch B4 of the transcode."
+                }
+                SettingsScreen {}
+            }
+
+            SearchScreen {
+                anchors.fill: parent
+                visible: root.searching
+                query: searchInput.text
+                onActivated: searchInput.text = ""
+            }
         }
     }
 
