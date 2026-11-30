@@ -47,7 +47,10 @@ set_source_files_properties(qml/md3e/Theme.qml
 set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS "Main.qml")
 set_source_files_properties(qml/screens/HomeScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/HomeScreen.qml")
 set_source_files_properties(qml/screens/PlayerScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/PlayerScreen.qml")
-set_source_files_properties(qml/screens/LibraryScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/LibraryScreen.qml")
+set_source_files_properties(qml/screens/VideosScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/VideosScreen.qml")
+set_source_files_properties(qml/screens/SearchScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/SearchScreen.qml")
+set_source_files_properties(qml/screens/UpcomingScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/UpcomingScreen.qml")
+set_source_files_properties(qml/MediaCard.qml PROPERTIES QT_RESOURCE_ALIAS "MediaCard.qml")
 set_source_files_properties(qml/screens/PlaylistsScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/PlaylistsScreen.qml")
 set_source_files_properties(qml/screens/SettingsScreen.qml PROPERTIES QT_RESOURCE_ALIAS "screens/SettingsScreen.qml")
 set_source_files_properties(qml/md3e/Theme.qml PROPERTIES QT_RESOURCE_ALIAS "md3e/Theme.qml")
@@ -78,7 +81,10 @@ qt_add_qml_module(screenbox-expressive
         qml/Main.qml
         qml/screens/HomeScreen.qml
         qml/screens/PlayerScreen.qml
-        qml/screens/LibraryScreen.qml
+        qml/screens/VideosScreen.qml
+        qml/screens/SearchScreen.qml
+        qml/screens/UpcomingScreen.qml
+        qml/MediaCard.qml
         qml/screens/PlaylistsScreen.qml
         qml/screens/SettingsScreen.qml
         qml/md3e/Theme.qml
