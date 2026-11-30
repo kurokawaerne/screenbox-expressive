@@ -33,14 +33,14 @@ Item {
             name: "check"
             size: 16
             visible: root.selected
-            iconColor: Theme.onSecondaryContainer
+            iconColor: Theme.onSecondaryContainerColor
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
             font.pixelSize: 13
-            color: root.selected ? Theme.onSecondaryContainer
-                                 : Theme.onSurfaceVariant
+            color: root.selected ? Theme.onSecondaryContainerColor
+                                 : Theme.onSurfaceVariantColor
         }
     }
 

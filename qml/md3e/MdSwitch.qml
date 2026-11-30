@@ -26,7 +26,7 @@ C.Switch {
             radius: width / 2
             x: control.checked ? parent.width - width - 4 : (32 - width) / 2 - 2
             y: (parent.height - height) / 2
-            color: control.checked ? Theme.onPrimary : Theme.outline
+            color: control.checked ? Theme.onPrimaryColor : Theme.outline
             Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
             Behavior on width { NumberAnimation { duration: 160 } }
         }

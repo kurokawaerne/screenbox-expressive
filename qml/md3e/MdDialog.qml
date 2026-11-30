@@ -35,7 +35,7 @@ C.Popup {
         Text {
             text: dialog.title
             font.pixelSize: 22
-            color: Theme.onSurface
+            color: Theme.onSurfaceColor
             topPadding: 24
             leftPadding: 24
             rightPadding: 24

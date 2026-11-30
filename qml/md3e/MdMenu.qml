@@ -73,7 +73,7 @@ C.Popup {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.text !== undefined ? modelData.text : ""
                         font.pixelSize: 14
-                        color: Theme.onSurface
+                        color: Theme.onSurfaceColor
                         elide: Text.ElideRight
                     }
                 }

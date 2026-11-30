@@ -39,14 +39,14 @@ QtObject {
     readonly property int off: scheme === "light" ? 8 : 0
 
     readonly property color primary: scheme === "mono" ? "#E8E8E8" : fam[off + 0]
-    readonly property color onPrimary: scheme === "mono" ? "#161616" : fam[off + 1]
+    readonly property color onPrimaryColor: scheme === "mono" ? "#161616" : fam[off + 1]
     readonly property color primaryContainer: scheme === "mono" ? "#3F3F3F" : fam[off + 2]
-    readonly property color onPrimaryContainer: scheme === "mono" ? "#F0F0F0" : fam[off + 3]
+    readonly property color onPrimaryContainerColor: scheme === "mono" ? "#F0F0F0" : fam[off + 3]
     readonly property color secondary: scheme === "mono" ? "#C8C8C8" : fam[off + 4]
-    readonly property color onSecondary: scheme === "mono" ? "#1C1C1C"
+    readonly property color onSecondaryColor: scheme === "mono" ? "#1C1C1C"
         : (dark ? "#332D41" : "#FFFFFF")
     readonly property color secondaryContainer: scheme === "mono" ? "#2C2C2C" : fam[off + 5]
-    readonly property color onSecondaryContainer: scheme === "mono" ? "#E8E8E8" : fam[off + 6]
+    readonly property color onSecondaryContainerColor: scheme === "mono" ? "#E8E8E8" : fam[off + 6]
     readonly property color tertiary: scheme === "mono" ? "#C8C8C8" : fam[off + 7]
     readonly property color tertiaryContainer: scheme === "mono" ? "#2C2C2C"
         : (dark ? "#633B48" : "#FFD8E4")
@@ -55,11 +55,11 @@ QtObject {
     // colored schemes, pure neutral greys for monochrome).
     readonly property color surface: scheme === "mono" ? "#121212"
         : (dark ? "#141218" : "#FEF7FF")
-    readonly property color onSurface: scheme === "mono" ? "#E8E8E8"
+    readonly property color onSurfaceColor: scheme === "mono" ? "#E8E8E8"
         : (dark ? "#E6E0E9" : "#1D1B20")
     readonly property color surfaceVariant: scheme === "mono" ? "#262626"
         : (dark ? "#49454F" : "#E7E0EC")
-    readonly property color onSurfaceVariant: scheme === "mono" ? "#BDBDBD"
+    readonly property color onSurfaceVariantColor: scheme === "mono" ? "#BDBDBD"
         : (dark ? "#CAC4D0" : "#49454F")
     readonly property color surfaceContainerLowest: scheme === "mono" ? "#0A0A0A"
         : (dark ? "#0F0D13" : "#FFFFFF")

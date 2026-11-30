@@ -38,8 +38,8 @@ Item {
                 name: root.iconName
                 size: 18
                 visible: root.iconName !== ""
-                iconColor: root.variant === "filled" ? Theme.onPrimary
-                         : root.variant === "tonal" ? Theme.onSecondaryContainer
+                iconColor: root.variant === "filled" ? Theme.onPrimaryColor
+                         : root.variant === "tonal" ? Theme.onSecondaryContainerColor
                          : Theme.primary
             }
             Text {
@@ -47,8 +47,8 @@ Item {
                 text: root.text
                 font.pixelSize: 14
                 font.weight: Font.Medium
-                color: root.variant === "filled" ? Theme.onPrimary
-                     : root.variant === "tonal" ? Theme.onSecondaryContainer
+                color: root.variant === "filled" ? Theme.onPrimaryColor
+                     : root.variant === "tonal" ? Theme.onSecondaryContainerColor
                      : Theme.primary
             }
         }

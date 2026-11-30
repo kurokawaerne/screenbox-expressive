@@ -66,8 +66,8 @@ Item {
                             anchors.centerIn: parent
                             name: dest.modelData.icon
                             size: 22
-                            iconColor: dest.active ? Theme.onSecondaryContainer
-                                                   : Theme.onSurfaceVariant
+                            iconColor: dest.active ? Theme.onSecondaryContainerColor
+                                                   : Theme.onSurfaceVariantColor
                         }
                     }
                     Text {
@@ -75,7 +75,7 @@ Item {
                         text: dest.modelData.label
                         font.pixelSize: 12
                         font.weight: dest.active ? Font.Medium : Font.Normal
-                        color: Theme.onSurface
+                        color: Theme.onSurfaceColor
                     }
                 }
 

@@ -35,9 +35,9 @@ Item {
             name: root.name
             size: root.iconSize
             iconColor: root.variant === "filled"
-                ? (root.toggled ? Theme.onPrimary : Theme.onSurfaceVariant)
-                : root.variant === "tonal" ? Theme.onSecondaryContainer
-                : Theme.onSurfaceVariant
+                ? (root.toggled ? Theme.onPrimaryColor : Theme.onSurfaceVariantColor)
+                : root.variant === "tonal" ? Theme.onSecondaryContainerColor
+                : Theme.onSurfaceVariantColor
         }
     }
 

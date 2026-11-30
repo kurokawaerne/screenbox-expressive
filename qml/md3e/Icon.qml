@@ -6,7 +6,7 @@ import Screenbox
 Text {
     property string name: ""
     property int size: 24
-    property color iconColor: Theme.onSurface
+    property color iconColor: Theme.onSurfaceColor
 
     text: name
     font.family: Theme.iconFont

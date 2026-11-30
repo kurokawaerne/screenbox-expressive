@@ -27,7 +27,7 @@ C.Slider {
             height: parent.height
             width: Math.max(0, control.visualPosition * parent.width - 6)
             radius: 4
-            color: control.enabled ? Theme.primary : Theme.onSurfaceVariant
+            color: control.enabled ? Theme.primary : Theme.onSurfaceVariantColor
         }
         Rectangle {
             width: 4
@@ -36,7 +36,7 @@ C.Slider {
             anchors.right: parent.right
             anchors.rightMargin: 2
             anchors.verticalCenter: parent.verticalCenter
-            color: Theme.onSurfaceVariant
+            color: Theme.onSurfaceVariantColor
             opacity: 0.8
         }
     }
@@ -47,7 +47,7 @@ C.Slider {
         width: control.pressed ? 2 : 4
         height: 24
         radius: 2
-        color: control.enabled ? Theme.primary : Theme.onSurfaceVariant
+        color: control.enabled ? Theme.primary : Theme.onSurfaceVariantColor
         Behavior on width { NumberAnimation { duration: 80 } }
     }
 }
