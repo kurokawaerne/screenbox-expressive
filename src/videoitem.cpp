@@ -4,6 +4,9 @@
 
 #include <QMetaObject>
 #include <QOpenGLContext>
+
+#include <atomic>
+#include <cstdio>
 #include <QOpenGLFramebufferObject>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
@@ -62,8 +65,13 @@ public:
                 {MPV_RENDER_PARAM_INVALID, nullptr},
             };
             mpv_render_context *ctx = nullptr;
-            if (mpv_render_context_create(&ctx, m_player->handle(), params) == 0
-                && ctx) {
+            const int createRc =
+                mpv_render_context_create(&ctx, m_player->handle(), params);
+            if (qEnvironmentVariableIsSet("SCREENBOX_DIAG"))
+                std::fprintf(stderr,
+                             "[sbx] mpv render context create rc=%d ctx=%p\n",
+                             createRc, static_cast<void *>(ctx));
+            if (createRc == 0 && ctx) {
                 m_renderCtx = ctx;
                 mpv_render_context_set_update_callback(m_renderCtx,
                                                        &updateCallback, m_item);
@@ -99,7 +107,11 @@ public:
             {MPV_RENDER_PARAM_FLIP_Y, &flipY},
             {MPV_RENDER_PARAM_INVALID, nullptr},
         };
-        mpv_render_context_render(m_renderCtx, params);
+        const int renderRc = mpv_render_context_render(m_renderCtx, params);
+        static std::atomic<bool> firstRenderLogged{false};
+        if (qEnvironmentVariableIsSet("SCREENBOX_DIAG")
+            && !firstRenderLogged.exchange(true))
+            std::fprintf(stderr, "[sbx] first mpv render rc=%d\n", renderRc);
 
         if (m_item && m_item->window())
             QQuickOpenGLUtils::resetOpenGLState();
