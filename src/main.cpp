@@ -1,5 +1,6 @@
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QTimer>
 #include <QWindow>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -129,8 +130,17 @@ int main(int argc, char *argv[])
                 files.append(arg);
             }
         }
-        if (!files.isEmpty())
-            controller.playFiles(files);
+        if (!files.isEmpty()) {
+            // Defer playback until the event loop is turning and the
+            // window has rendered its first frames: the video item's
+            // mpv render context is created on the render thread, and
+            // a loadfile issued before that can race it. Real players
+            // show the window first, then start playback.
+            QTimer::singleShot(800, &controller,
+                               [files, &controller]() {
+                                   controller.playFiles(files);
+                               });
+        }
     }
 
     diagCheckpoint("entering event loop");
