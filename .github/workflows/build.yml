@@ -52,7 +52,7 @@ jobs:
             # directory — never the build tree, whose loose module files
             # once masked a broken embedded module and produced a false
             # pass (v0.1.0-6).
-            VERSION=0.2.0
+            VERSION=0.3.0
             PKGREL=1
             PKG=screenbox-expressive-$VERSION
             mkdir -p dist/$PKG/bin
