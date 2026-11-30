@@ -33,7 +33,7 @@ Item {
                     text: "Playlists"
                     font.pixelSize: 24
                     font.weight: Font.Medium
-                    color: Theme.onSurface
+                    color: Theme.onSurfaceColor
                 }
                 MdIconButton {
                     name: "add"
@@ -65,19 +65,19 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             name: "queue_music"
                             size: 22
-                            iconColor: Theme.onSurfaceVariant
+                            iconColor: Theme.onSurfaceVariantColor
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
                             Text {
                                 text: modelData.name
                                 font.pixelSize: 14
-                                color: Theme.onSurface
+                                color: Theme.onSurfaceColor
                             }
                             Text {
                                 text: modelData.entries.length + " items"
                                 font.pixelSize: 12
-                                color: Theme.onSurfaceVariant
+                                color: Theme.onSurfaceVariantColor
                             }
                         }
                     }
@@ -107,7 +107,7 @@ Item {
                 visible: parent.playlist === null
                 text: "Select a playlist, or create one with +"
                 font.pixelSize: 15
-                color: Theme.onSurfaceVariant
+                color: Theme.onSurfaceVariantColor
             }
 
             Row {
@@ -121,7 +121,7 @@ Item {
                     text: parent.playlist ? parent.playlist.name : ""
                     font.pixelSize: 20
                     font.weight: Font.Medium
-                    color: Theme.onSurface
+                    color: Theme.onSurfaceColor
                     elide: Text.ElideRight
                 }
                 MdButton {
@@ -174,14 +174,14 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             name: "drag_handle"
                             size: 18
-                            iconColor: Theme.onSurfaceVariant
+                            iconColor: Theme.onSurfaceVariantColor
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 90
                             text: modelData.displayName
                             font.pixelSize: 13
-                            color: Theme.onSurface
+                            color: Theme.onSurfaceColor
                             elide: Text.ElideRight
                         }
                         MdIconButton {
@@ -220,8 +220,8 @@ Item {
             id: nameField
             width: parent.width
             placeholderText: "Playlist name"
-            color: Theme.onSurface
-            placeholderTextColor: Theme.onSurfaceVariant
+            color: Theme.onSurfaceColor
+            placeholderTextColor: Theme.onSurfaceVariantColor
             font.pixelSize: 14
             padding: 12
             background: Rectangle {

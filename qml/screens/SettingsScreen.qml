@@ -19,7 +19,7 @@ Item {
                 text: "Settings"
                 font.pixelSize: 24
                 font.weight: Font.Medium
-                color: Theme.onSurface
+                color: Theme.onSurfaceColor
             }
 
             MdCard {
@@ -35,7 +35,7 @@ Item {
                         text: "mpv configuration"
                         font.pixelSize: 16
                         font.weight: Font.Medium
-                        color: Theme.onSurface
+                        color: Theme.onSurfaceColor
                     }
                     Text {
                         text: appController.mpvConfigDir
@@ -47,7 +47,7 @@ Item {
                         width: parent.width
                         text: "Screenbox Expressive loads this directory exactly like the mpv CLI: drop in your mpv.conf, input.conf, Lua scripts and shaders and they apply here too. Only the video output is forced to libmpv, which the embedded renderer requires."
                         font.pixelSize: 13
-                        color: Theme.onSurfaceVariant
+                        color: Theme.onSurfaceVariantColor
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -66,12 +66,12 @@ Item {
                         text: "Appearance"
                         font.pixelSize: 16
                         font.weight: Font.Medium
-                        color: Theme.onSurface
+                        color: Theme.onSurfaceColor
                     }
                     Text {
                         text: "Theme"
                         font.pixelSize: 13
-                        color: Theme.onSurfaceVariant
+                        color: Theme.onSurfaceVariantColor
                     }
                     Row {
                         spacing: 8
@@ -95,7 +95,7 @@ Item {
                         visible: appController.scheme !== "mono"
                         text: "Accent"
                         font.pixelSize: 13
-                        color: Theme.onSurfaceVariant
+                        color: Theme.onSurfaceVariantColor
                     }
                     Row {
                         visible: appController.scheme !== "mono"
@@ -137,7 +137,7 @@ Item {
                         text: "Playback"
                         font.pixelSize: 16
                         font.weight: Font.Medium
-                        color: Theme.onSurface
+                        color: Theme.onSurfaceColor
                     }
                     Row {
                         width: parent.width
@@ -146,13 +146,13 @@ Item {
                             Text {
                                 text: "Resume position"
                                 font.pixelSize: 14
-                                color: Theme.onSurface
+                                color: Theme.onSurfaceColor
                             }
                             Text {
                                 width: parent.width
                                 text: "Reopen local files where you left off"
                                 font.pixelSize: 12
-                                color: Theme.onSurfaceVariant
+                                color: Theme.onSurfaceVariantColor
                                 wrapMode: Text.WordWrap
                             }
                         }
@@ -167,7 +167,7 @@ Item {
                         Text {
                             text: "Hardware decoding (applies on next launch)"
                             font.pixelSize: 14
-                            color: Theme.onSurface
+                            color: Theme.onSurfaceColor
                         }
                         Row {
                             spacing: 8
@@ -199,13 +199,13 @@ Item {
                         text: "About"
                         font.pixelSize: 16
                         font.weight: Font.Medium
-                        color: Theme.onSurface
+                        color: Theme.onSurfaceColor
                     }
                     Text {
                         width: parent.width
                         text: "Screenbox Expressive 0.2.0 — a Material Design 3 Expressive rebuild of Screenbox on libmpv, for Arch Linux. Qt 6 + QML + C++, video via the libmpv OpenGL render API. GPL-3.0."
                         font.pixelSize: 13
-                        color: Theme.onSurfaceVariant
+                        color: Theme.onSurfaceVariantColor
                         wrapMode: Text.WordWrap
                     }
                 }

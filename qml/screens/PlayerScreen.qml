@@ -85,7 +85,7 @@ Item {
                         : "Screenbox Expressive"
                     font.pixelSize: 17
                     font.weight: Font.Medium
-                    color: Theme.onSurface
+                    color: Theme.onSurfaceColor
                     elide: Text.ElideRight
                 }
                 MdIconButton {
@@ -137,13 +137,13 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: "movie"
                         size: 64
-                        iconColor: Theme.onSurfaceVariant
+                        iconColor: Theme.onSurfaceVariantColor
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "Open a file or drop one in from the Library"
                         font.pixelSize: 15
-                        color: Theme.onSurfaceVariant
+                        color: Theme.onSurfaceVariantColor
                     }
                 }
 
@@ -240,7 +240,7 @@ Item {
                         anchors.centerIn: parent
                         text: appController.statusMessage
                         font.pixelSize: 13
-                        color: Theme.onSurface
+                        color: Theme.onSurfaceColor
                     }
                 }
 
@@ -268,7 +268,7 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
                                 text: screen.formatTime(mpvPlayer.position)
                                 font.pixelSize: 13
-                                color: Theme.onSurfaceVariant
+                                color: Theme.onSurfaceVariantColor
                             }
                             MdSlider {
                                 id: seekBar
@@ -287,7 +287,7 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
                                 text: screen.formatTime(mpvPlayer.duration)
                                 font.pixelSize: 13
-                                color: Theme.onSurfaceVariant
+                                color: Theme.onSurfaceVariantColor
                             }
                         }
 
@@ -425,7 +425,7 @@ Item {
                                 text: "Up next"
                                 font.pixelSize: 16
                                 font.weight: Font.Medium
-                                color: Theme.onSurface
+                                color: Theme.onSurfaceColor
                             }
                             MdIconButton {
                                 name: "delete_sweep"
@@ -466,15 +466,15 @@ Item {
                                         name: "play_arrow"
                                         size: 18
                                         visible: modelData.current
-                                        iconColor: Theme.onSecondaryContainer
+                                        iconColor: Theme.onSecondaryContainerColor
                                     }
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width - 62
                                         text: modelData.displayName
                                         font.pixelSize: 13
-                                        color: modelData.current ? Theme.onSecondaryContainer
-                                                                 : Theme.onSurface
+                                        color: modelData.current ? Theme.onSecondaryContainerColor
+                                                                 : Theme.onSurfaceColor
                                         elide: Text.ElideRight
                                     }
                                     MdIconButton {
@@ -597,8 +597,8 @@ Item {
             id: urlField
             width: parent.width
             placeholderText: "https://…, rtsp://…, smb://…"
-            color: Theme.onSurface
-            placeholderTextColor: Theme.onSurfaceVariant
+            color: Theme.onSurfaceColor
+            placeholderTextColor: Theme.onSurfaceVariantColor
             font.pixelSize: 14
             padding: 12
             background: Rectangle {

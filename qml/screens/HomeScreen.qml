@@ -1,244 +1,199 @@
 import QtQuick
 import QtQuick.Controls as C
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import Screenbox
 
-// Home — the start screen, like real Screenbox: continue watching when
-// there is history, recently added media, and the open actions. With no
-// library and no history it is a welcome screen guiding the first open.
+// Home, transcoded from the original HomePage: page header with the Open
+// split button (Files / Folder / URL), a welcome panel when the library
+// is empty, and ONE Recent grid — recently played first (with progress),
+// falling back to recently added. v0.2.0's horizontal "Continue
+// watching" / "Recently added" rows were a streaming-app pattern, not
+// Screenbox's; they are gone.
 Item {
     id: screen
+
+    property string pendingPath: ""
+    readonly property var recentModel: appController.recentItems.length > 0
+                                       ? appController.recentItems
+                                       : appController.recentlyAdded
+    // recentlyAdded derives from the unfiltered library, unlike the
+    // group-filtered hub views — it is the reliable "library exists" test.
+    readonly property bool hasLibrary: appController.recentlyAdded.length > 0
 
     C.ScrollView {
         anchors.fill: parent
         contentWidth: availableWidth
 
-        Column {
-            width: parent.width - 40
-            x: 20
-            y: 20
-            spacing: 18
+        ColumnLayout {
+            width: parent.width - 72
+            x: 36
+            y: 28
+            spacing: 0
 
-            Row {
-                width: parent.width
-                spacing: 10
+            // ---- header: title + Open split button ----
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 48
 
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
                     text: "Home"
-                    font.pixelSize: 24
-                    font.weight: Font.Medium
-                    color: Theme.onSurface
+                    font.pixelSize: 28
+                    font.weight: Font.DemiBold
+                    color: Theme.onSurfaceColor
+                    Layout.fillWidth: true
                 }
-                Item { width: parent.width - 330; height: 1 }
                 MdButton {
                     text: "Open files"
                     iconName: "folder_open"
                     variant: "filled"
                     onClicked: fileDialog.open()
                 }
-                MdButton {
-                    text: "Add folder"
-                    iconName: "add"
+                MdIconButton {
+                    name: "expand_more"
                     variant: "tonal"
-                    onClicked: folderDialog.open()
+                    onClicked: openMenu.openBelow(this)
                 }
             }
 
-            // ---- welcome / empty state ----
-            Column {
-                width: parent.width
-                spacing: 8
-                visible: appController.libraryItems.length === 0
-                         && appController.recentItems.length === 0
+            // ---- welcome panel (original's empty-library state) ----
+            MdCard {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 236
+                Layout.topMargin: 24
+                visible: !screen.hasLibrary && screen.recentModel.length === 0
 
-                Icon {
-                    name: "movie"
-                    size: 56
-                    iconColor: Theme.onSurfaceVariant
-                }
-                Text {
+                ColumnLayout {
                     width: parent.width
-                    text: "Welcome to Screenbox Expressive"
-                    font.pixelSize: 20
-                    font.weight: Font.Medium
-                    color: Theme.onSurface
-                }
-                Text {
-                    width: parent.width
-                    text: "Open files, or add a folder — your Videos and Music folders are scanned automatically, and everything plays through your own mpv configuration."
-                    font.pixelSize: 14
-                    color: Theme.onSurfaceVariant
-                    wrapMode: Text.WordWrap
+                    spacing: 10
+
+                    Icon {
+                        name: "movie"
+                        size: 48
+                        iconColor: Theme.onSurfaceVariantColor
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Welcome to Screenbox Expressive"
+                        font.pixelSize: 20
+                        font.weight: Font.Medium
+                        color: Theme.onSurfaceColor
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Open files, or add a folder — your Videos and Music folders are scanned automatically, and everything plays through your own mpv configuration."
+                        font.pixelSize: 14
+                        color: Theme.onSurfaceVariantColor
+                        wrapMode: Text.WordWrap
+                    }
+                    RowLayout {
+                        spacing: 10
+                        MdButton {
+                            text: "Open files"
+                            iconName: "folder_open"
+                            variant: "filled"
+                            onClicked: fileDialog.open()
+                        }
+                        MdButton {
+                            text: "Add folder"
+                            iconName: "add"
+                            variant: "tonal"
+                            onClicked: folderDialog.open()
+                        }
+                    }
                 }
             }
 
-            // ---- continue watching ----
+            // ---- Recent ----
             Text {
-                visible: appController.recentItems.length > 0
-                text: "Continue watching"
-                font.pixelSize: 18
-                font.weight: Font.Medium
-                color: Theme.onSurface
+                Layout.topMargin: 22
+                Layout.bottomMargin: 12
+                visible: screen.recentModel.length > 0
+                text: "Recent"
+                font.pixelSize: 16
+                font.weight: Font.DemiBold
+                color: Theme.onSurfaceColor
             }
 
-            ListView {
-                width: parent.width
-                height: 208
-                visible: appController.recentItems.length > 0
-                orientation: ListView.Horizontal
-                spacing: 12
+            GridView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.ceil(count / Math.max(1, Math.floor(width / cellWidth)))
+                                        * cellHeight
+                visible: count > 0
                 clip: true
-                model: appController.recentItems
+                interactive: false
+                cellWidth: 212
+                cellHeight: 204
+                model: screen.recentModel
 
-                delegate: MdCard {
-                    id: continueCard
+                delegate: MediaCard {
                     required property var modelData
-                    width: 248
-                    height: 196
-                    clickable: true
+                    title: modelData.name
+                    subtitle: modelData.folderName
+                    thumb: modelData.thumb
+                    isAudio: modelData.isAudio
+                    progress: modelData.progress !== undefined ? modelData.progress : -1
+                    showMore: appController.recentItems.length > 0
                     onClicked: appController.playPath(modelData.path)
-
-                    Column {
-                        anchors.fill: parent
-                        spacing: 8
-
-                        Item {
-                            width: parent.width
-                            height: 112
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Theme.radiusSmall
-                                color: Theme.surfaceContainerHigh
-                                visible: modelData.thumb === ""
-                                Icon {
-                                    anchors.centerIn: parent
-                                    name: modelData.isAudio ? "music_note" : "movie"
-                                    size: 36
-                                    iconColor: Theme.onSurfaceVariant
-                                }
-                            }
-                            Image {
-                                anchors.fill: parent
-                                source: modelData.thumb !== "" ? "file://" + modelData.thumb : ""
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                visible: modelData.thumb !== ""
-                            }
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.bottom: parent.bottom
-                                width: parent.width * modelData.progress
-                                height: 4
-                                color: Theme.primary
-                            }
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: modelData.name
-                            font.pixelSize: 13
-                            color: Theme.onSurface
-                            elide: Text.ElideRight
-                            maximumLineCount: 2
-                            wrapMode: Text.Wrap
-                        }
-                        Row {
-                            width: parent.width
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 40
-                                text: "Resume at " + modelData.posText
-                                font.pixelSize: 11
-                                color: Theme.onSurfaceVariant
-                            }
-                            MdIconButton {
-                                name: "close"
-                                iconSize: 16
-                                width: 32
-                                height: 32
-                                onClicked: appController.removeFromHistory(continueCard.modelData.path)
-                            }
-                        }
+                    onMoreClicked: {
+                        screen.pendingPath = modelData.path
+                        historyMenu.openBelow(this)
                     }
                 }
             }
 
-            // ---- recently added ----
-            Text {
-                visible: appController.recentlyAdded.length > 0
-                text: "Recently added"
-                font.pixelSize: 18
-                font.weight: Font.Medium
-                color: Theme.onSurface
-            }
+            Item { Layout.preferredHeight: 16 }
+        }
+    }
 
-            Flow {
-                width: parent.width
-                spacing: 12
-                visible: appController.recentlyAdded.length > 0
+    MdMenu {
+        id: openMenu
+        model: [
+            { text: "Open files…" },
+            { text: "Open folder…" },
+            { text: "Open URL…" }
+        ]
+        onItemClicked: (index) => {
+            if (index === 0)
+                fileDialog.open()
+            else if (index === 1)
+                openFolderDialog.open()
+            else
+                urlDialog.open()
+        }
+    }
 
-                Repeater {
-                    model: appController.recentlyAdded
+    MdMenu {
+        id: historyMenu
+        model: [
+            { text: "Play" },
+            { text: "Remove from history" }
+        ]
+        onItemClicked: (index) => {
+            if (index === 0)
+                appController.playPath(screen.pendingPath)
+            else
+                appController.removeFromHistory(screen.pendingPath)
+        }
+    }
 
-                    delegate: MdCard {
-                        required property var modelData
-                        width: 200
-                        height: 168
-                        clickable: true
-                        onClicked: appController.playPath(modelData.path)
+    MdDialog {
+        id: urlDialog
+        title: "Open URL"
+        confirmText: "Play"
+        onAccepted: {
+            if (urlField.text.trim() !== "")
+                mpvPlayer.loadFile(urlField.text.trim())
+            urlField.text = ""
+        }
 
-                        Column {
-                            anchors.fill: parent
-                            spacing: 8
-
-                            Item {
-                                width: parent.width
-                                height: 96
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: Theme.radiusSmall
-                                    color: Theme.surfaceContainerHigh
-                                    visible: modelData.thumb === ""
-                                    Icon {
-                                        anchors.centerIn: parent
-                                        name: modelData.isAudio ? "music_note" : "movie"
-                                        size: 32
-                                        iconColor: Theme.onSurfaceVariant
-                                    }
-                                }
-                                Image {
-                                    anchors.fill: parent
-                                    source: modelData.thumb !== "" ? "file://" + modelData.thumb : ""
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    visible: modelData.thumb !== ""
-                                }
-                            }
-                            Text {
-                                width: parent.width
-                                text: modelData.name
-                                font.pixelSize: 12
-                                color: Theme.onSurface
-                                elide: Text.ElideRight
-                                maximumLineCount: 2
-                                wrapMode: Text.Wrap
-                            }
-                            Text {
-                                width: parent.width
-                                text: modelData.folderName
-                                font.pixelSize: 11
-                                color: Theme.onSurfaceVariant
-                                elide: Text.ElideRight
-                            }
-                        }
-                    }
-                }
-            }
-
-            Item { width: 1; height: 8 }
+        C.TextField {
+            id: urlField
+            width: parent.width
+            placeholderText: "https://… or a stream address"
+            color: Theme.onSurfaceColor
+            placeholderTextColor: Theme.onSurfaceVariantColor
+            font.pixelSize: 14
         }
     }
 
@@ -251,6 +206,12 @@ Item {
             "All files (*)"
         ]
         onAccepted: appController.playFiles(selectedFiles)
+    }
+
+    FolderDialog {
+        id: openFolderDialog
+        title: "Open a folder"
+        onAccepted: appController.playFiles([selectedFolder])
     }
 
     FolderDialog {
